@@ -430,6 +430,24 @@
   padding: 0.1em 0.7em;
 }
 
+/* ノート内のタスクの表: Basesの表に合わせる（罫線は横だけ、見出しは淡く小さく） */
+.vh-ntable th {
+  color: var(--vh-muted);
+  font-size: 0.85em;
+  font-weight: 500;
+  border-bottom: 1px solid var(--vh-line);
+}
+.vh-ntable td {
+  border-bottom: 1px solid var(--vh-line);
+}
+.vh-ntable-file .vh-project {
+  color: var(--vh-muted);
+  font-size: 0.85em;
+}
+.vh-overdue {
+  color: var(--vh-accent);
+}
+
 /* vault-home のブロック */
 .vh-calendar,
 .vh-day,
