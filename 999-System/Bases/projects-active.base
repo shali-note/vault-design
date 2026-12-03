@@ -25,3 +25,8 @@ views:
     columnSize:
       formula.project_link: 133
       note.summary: 244
+  - type: cards
+    name: カード
+    image: note.img
+    imageAspectRatio: 1
+    cardSize: 160

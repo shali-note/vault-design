@@ -1,0 +1,9 @@
+{
+  "id": "vault-home",
+  "name": "Vault Home",
+  "version": "0.1.0",
+  "minAppVersion": "1.9.0",
+  "description": "HOME calendar, day lists and quick-add commands for the manual vault.",
+  "author": "local",
+  "isDesktopOnly": true
+}

@@ -1,0 +1,28 @@
+/* vault-home: レイアウトだけ。色・書体は 999-System の paper.css スニペットで決める。 */
+.vh-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.8em; }
+.vh-nav { display: flex; justify-content: center; align-items: center; gap: 1em; margin-bottom: 0.4em; }
+.vh-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.vh-wd { font-size: 0.8em; padding: 2px 0; }
+.vh-cell { position: relative; padding: 0.5em 0; background: none; border: none; box-shadow: none; cursor: pointer; border-radius: 0; height: auto; }
+.vh-cell .vh-markers { position: absolute; left: 0; right: 0; bottom: 2px; display: flex; justify-content: center; gap: 3px; }
+.vh-cell .vh-marker { width: 4px; height: 4px; border-radius: 50%; }
+.vh-daylist { margin-top: 1em; }
+.vh-dayhead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.4em; }
+.vh-label { font-size: 0.8em; margin-top: 0.6em; }
+.vh-row { display: flex; gap: 0.6em; align-items: baseline; padding: 2px 0; }
+.vh-title { flex: 1; cursor: pointer; }
+.vh-time, .vh-due, .vh-project { font-size: 0.85em; white-space: nowrap; }
+.vh-add-bar { display: flex; gap: 0.5em; margin-bottom: 0.8em; }
+.vh-empty { padding: 0.4em 0; }
+.vh-error { min-height: 1.2em; }
+.vh-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2em; align-items: start; }
+@media (max-width: 900px) { .vh-cols { grid-template-columns: minmax(0, 1fr); } }
+.vh-col-right > h2:first-child { margin-top: 0; }
+.vh-add-bar .vh-btn-close { margin-left: auto; }
+
+.vh-dotslot { display: inline-flex; justify-content: center; align-self: center; width: var(--checkbox-size, 1.125em); }
+.vh-dotslot .vh-marker { width: 7px; height: 7px; border-radius: 50%; }
+.vh-ntable { width: 100%; border-collapse: collapse; }
+.vh-ntable th, .vh-ntable td { text-align: left; padding: 0.35em 0.6em; vertical-align: middle; }
+.vh-ntable-due { white-space: nowrap; }
+.vh-ntable-title .vh-check { margin-right: 0.5em; vertical-align: middle; }

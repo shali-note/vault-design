@@ -25,5 +25,23 @@
       ],
       "key": "N"
     }
+  ],
+  "vault-home:add-project": [
+    {
+      "modifiers": [
+        "Alt",
+        "Mod"
+      ],
+      "key": "P"
+    }
+  ],
+  "vault-home:open-today-daily": [
+    {
+      "modifiers": [
+        "Mod",
+        "Shift"
+      ],
+      "key": "D"
+    }
   ]
 }
