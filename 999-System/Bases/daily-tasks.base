@@ -1,0 +1,28 @@
+filters:
+  and:
+    - file.inFolder("300-Schedule and Tasks")
+    - kind == "task"
+    - done != true
+    - or:
+        - "!due"
+        - if(due, date(due) <= date(this.file.basename), false)
+properties:
+  note.done:
+    displayName: 完了
+  note.title:
+    displayName: タスク
+  note.project:
+    displayName: プロジェクト
+  note.due:
+    displayName: 期限
+views:
+  - type: table
+    name: タスク
+    order:
+      - done
+      - title
+      - project
+      - due
+    sort:
+      - property: due
+        direction: ASC
