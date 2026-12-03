@@ -226,6 +226,97 @@
   color: var(--vh-ink-soft);
 }
 
+/* ---- 帳面の印: リスト・チェックボックス・強調・コールアウトなど ---- */
+.theme-light {
+  --checkbox-radius: 2px;
+  --checkbox-color: var(--vh-accent);
+  --checkbox-border-color: var(--vh-ink-soft);
+  --list-indent: 1.6em;
+  --list-spacing: 0.15em;
+  --italic-color: var(--vh-ink);
+}
+/* 箇条書き: 丸ではなく小さな角の印 */
+.markdown-rendered ul > li > .list-bullet::after,
+.markdown-source-view.mod-cm6 .cm-formatting-list-ul .list-bullet::after {
+  width: 5px;
+  height: 5px;
+  border-radius: 0;
+  background-color: var(--vh-ink-soft);
+}
+/* 番号つきリスト: 明朝の数字を淡く */
+.markdown-rendered ol > li::marker,
+.markdown-source-view.mod-cm6 .cm-formatting-list-ol {
+  font-family: var(--vh-serif);
+  color: var(--vh-muted);
+}
+/* チェック済みの項目は淡く、取り消し線 */
+.markdown-rendered .task-list-item.is-checked,
+.markdown-source-view.mod-cm6 .HyperMD-task-line[data-task="x"] {
+  color: var(--vh-muted);
+}
+.markdown-rendered .task-list-item.is-checked {
+  text-decoration: line-through;
+  text-decoration-color: var(--vh-rule);
+}
+/* 強調: 太字は墨のまま、取り消し線は淡く */
+.markdown-rendered del,
+.markdown-source-view.mod-cm6 .cm-strikethrough {
+  color: var(--vh-muted);
+  text-decoration-color: var(--vh-rule);
+}
+/* ハイライト: 蛍光ペンで下半分だけなぞった形 */
+.markdown-rendered mark,
+.markdown-source-view.mod-cm6 .cm-highlight {
+  background: linear-gradient(transparent 50%, var(--text-highlight-bg) 50%);
+  color: inherit;
+}
+/* 区切り線 */
+.markdown-rendered hr,
+.markdown-source-view.mod-cm6 .cm-hr {
+  margin: 2em 0;
+}
+/* 画像: 紙に貼った写真のように細い枠 */
+.markdown-rendered img {
+  border: 1px solid var(--vh-line);
+}
+/* 脚注 */
+.markdown-rendered .footnotes {
+  color: var(--vh-ink-soft);
+  font-size: 0.9em;
+  border-top: 1px solid var(--vh-rule);
+}
+/* コールアウト: 既定は青、注意系は朱。左に太い罫線、題は明朝 */
+.callout {
+  --callout-color: 74, 120, 168;
+  border: none;
+  border-left: 3px solid rgb(var(--callout-color));
+  border-radius: 0 3px 3px 0;
+  background-color: rgba(var(--callout-color), 0.07);
+}
+.callout[data-callout="warning"],
+.callout[data-callout="caution"],
+.callout[data-callout="danger"],
+.callout[data-callout="error"],
+.callout[data-callout="bug"],
+.callout[data-callout="failure"] {
+  --callout-color: 181, 72, 47;
+}
+.callout[data-callout="tip"],
+.callout[data-callout="success"],
+.callout[data-callout="check"],
+.callout[data-callout="done"] {
+  --callout-color: 92, 128, 96;
+}
+.callout[data-callout="quote"],
+.callout[data-callout="cite"],
+.callout[data-callout="example"] {
+  --callout-color: 138, 134, 124;
+}
+.callout-title {
+  font-family: var(--vh-serif);
+  letter-spacing: 0.04em;
+}
+
 /* vault-home のブロック */
 .vh-calendar,
 .vh-day,
