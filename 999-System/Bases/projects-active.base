@@ -1,0 +1,25 @@
+filters:
+  and:
+    - 'file.inFolder("200-Projects")'
+    - 'file.name == "HOME.md"'
+    - 'status == "active"'
+
+properties:
+  note.name:
+    displayName: プロジェクト
+  note.summary:
+    displayName: 概要
+  note.start:
+    displayName: 開始
+
+views:
+  - type: table
+    name: 進行中
+    sort:
+      - property: start
+        direction: DESC
+    order:
+      - file.name
+      - name
+      - summary
+      - start

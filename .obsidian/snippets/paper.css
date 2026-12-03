@@ -1,0 +1,121 @@
+/* ペーパー調: 生成り・墨・朱ひとつ。見出しだけ明朝。ライトテーマ前提。 */
+.theme-light {
+  --vh-paper: #faf8f3;
+  --vh-ink: #2a2a28;
+  --vh-accent: #b5482f;
+  --vh-line: #e6e1d6;
+  --vh-muted: #8a867c;
+
+  --background-primary: var(--vh-paper);
+  --background-secondary: #f3f0e8;
+  --background-modifier-border: var(--vh-line);
+  --text-normal: var(--vh-ink);
+  --text-muted: var(--vh-muted);
+  --text-accent: var(--vh-accent);
+  --text-accent-hover: #8f3a25;
+  --interactive-accent: var(--vh-accent);
+  --interactive-accent-hover: #8f3a25;
+}
+
+/* 見出しだけ明朝 */
+.markdown-preview-view h1,
+.markdown-preview-view h2,
+.markdown-preview-view h3,
+.cm-s-obsidian .HyperMD-header,
+.inline-title {
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+.markdown-preview-view h2 {
+  border-bottom: 1px solid var(--vh-ink);
+  padding-bottom: 0.2em;
+}
+
+/* vault-home のブロック */
+.vh-calendar,
+.vh-day,
+.vh-add-bar {
+  color: var(--vh-ink);
+}
+.vh-head {
+  border-bottom: 1px solid var(--vh-ink);
+  padding-bottom: 0.4em;
+}
+.vh-today {
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+  font-size: 1.4em;
+  letter-spacing: 0.04em;
+}
+.vh-month {
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+  font-size: 1.1em;
+}
+.vh-btn {
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: var(--vh-accent);
+  cursor: pointer;
+  padding: 2px 6px;
+  height: auto;
+}
+.vh-btn:hover {
+  text-decoration: underline;
+}
+.vh-wd {
+  color: var(--vh-muted);
+}
+.vh-cell {
+  color: var(--vh-ink);
+}
+.vh-cell:hover {
+  background: var(--background-secondary);
+}
+.vh-cell.vh-out {
+  color: var(--vh-muted);
+  opacity: 0.45;
+}
+.vh-cell.vh-is-today {
+  font-weight: 700;
+  border-bottom: 2px solid var(--vh-accent);
+}
+.vh-cell.vh-selected {
+  background: var(--background-secondary);
+}
+.vh-marker {
+  background: var(--vh-accent);
+}
+.vh-dayhead {
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+  border-bottom: 1px solid var(--vh-line);
+  padding-bottom: 0.2em;
+}
+.vh-link {
+  color: var(--vh-accent);
+  font-size: 0.85em;
+  cursor: pointer;
+}
+.vh-label {
+  color: var(--vh-muted);
+}
+.vh-row {
+  border-bottom: 1px solid var(--vh-line);
+}
+.vh-time,
+.vh-project {
+  color: var(--vh-muted);
+}
+.vh-due {
+  color: var(--vh-accent);
+}
+.vh-done {
+  text-decoration: line-through;
+  color: var(--vh-muted);
+}
+.vh-empty {
+  color: var(--vh-muted);
+}
+.vh-error {
+  color: var(--vh-accent);
+}

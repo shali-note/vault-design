@@ -1,0 +1,19 @@
+filters:
+  and:
+    - 'file.inFolder("200-Projects")'
+    - 'project == this.name'
+    - 'file.name != "HOME.md"'
+
+properties:
+  note.created:
+    displayName: 作成日
+
+views:
+  - type: table
+    name: ノート
+    sort:
+      - property: created
+        direction: DESC
+    order:
+      - file.name
+      - created

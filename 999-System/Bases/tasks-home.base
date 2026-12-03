@@ -1,0 +1,62 @@
+filters:
+  and:
+    - 'file.inFolder("300-Schedule and Tasks")'
+    - 'kind == "task"'
+    - 'done != true'
+
+properties:
+  note.done:
+    displayName: 完了
+  note.title:
+    displayName: タスク
+  note.project:
+    displayName: プロジェクト
+  note.due:
+    displayName: 期限
+
+views:
+  - type: table
+    name: 期限超過
+    filters:
+      and:
+        - 'if(due, date(due) < today(), false)'
+    sort:
+      - property: due
+        direction: ASC
+    order:
+      - done
+      - title
+      - project
+      - due
+  - type: table
+    name: 今日
+    filters:
+      and:
+        - 'if(due, date(due) == today(), false)'
+    order:
+      - done
+      - title
+      - project
+      - due
+  - type: table
+    name: これから
+    filters:
+      and:
+        - 'if(due, date(due) > today(), false)'
+    sort:
+      - property: due
+        direction: ASC
+    order:
+      - done
+      - title
+      - project
+      - due
+  - type: table
+    name: 期限なし
+    filters:
+      and:
+        - '!due'
+    order:
+      - done
+      - title
+      - project

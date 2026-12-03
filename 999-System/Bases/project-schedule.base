@@ -1,0 +1,42 @@
+filters:
+  and:
+    - 'file.inFolder("300-Schedule and Tasks")'
+    - 'kind == "schedule"'
+    - 'project == this.name'
+
+properties:
+  note.date:
+    displayName: 日付
+  note.start:
+    displayName: 開始
+  note.end:
+    displayName: 終了
+  note.title:
+    displayName: 予定
+
+views:
+  - type: table
+    name: これから
+    filters:
+      and:
+        - 'if(date, date(date) >= today(), false)'
+    sort:
+      - property: date
+        direction: ASC
+    order:
+      - date
+      - start
+      - end
+      - title
+  - type: table
+    name: 過去
+    filters:
+      and:
+        - 'if(date, date(date) < today(), false)'
+    sort:
+      - property: date
+        direction: DESC
+    order:
+      - date
+      - start
+      - title
