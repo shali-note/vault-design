@@ -1,8 +1,2 @@
-```vault-calendar
+```vault-home
 ```
-
-## タスク
-![[tasks-home.base]]
-
-## 進行中のプロジェクト
-![[projects-active.base]]

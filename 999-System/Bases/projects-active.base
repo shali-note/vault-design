@@ -1,7 +1,7 @@
 filters:
   and:
     - 'file.inFolder("200-Projects")'
-    - 'file.name == "HOME.md"'
+    - 'file.basename == "HOME"'
     - 'status == "active"'
 
 properties:
@@ -20,6 +20,5 @@ views:
         direction: DESC
     order:
       - file.name
-      - name
       - summary
       - start
