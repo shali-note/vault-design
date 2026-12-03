@@ -105,7 +105,7 @@ created: 2026-12-04
 |---|---|
 | 予定 | `kind: schedule`、`title`、`project`、`date`、`start`、`end` |
 | タスク | `kind: task`、`title`、`project`、`due`、`done`、`doneDate` |
-| プロジェクトのHOME | `name`、`status`（`active` / `done`）、`start`、`end`（完了時のみ）、`summary`、`img`（アイコン画像。空で作られ、自作のBaseで使う） |
+| プロジェクトのHOME | `name`、`status`（`active` / `done`）、`start`、`end`（完了時のみ）、`summary`、`img`（アイコン画像のパス。既定は `999-System/Attachments/PJ_Logo/none.png`。自作のBaseで使う） |
 | ノート | `project`、`created` |
 | デイリー | `date` |
 
