@@ -317,6 +317,54 @@
   letter-spacing: 0.04em;
 }
 
+/* ---- 見出しの作りこみ: 帳簿の二重線と、朱の印 ---- */
+/* h1: 帳簿の見出しのような二重線 */
+.markdown-preview-view h1,
+.markdown-source-view.mod-cm6 .HyperMD-header-1 {
+  border-bottom: 4px double var(--vh-ink);
+  letter-spacing: 0.08em;
+}
+/* h2: 朱の小さな四角を頭に置き、墨の細い下線 */
+.markdown-preview-view h2::before,
+.markdown-source-view.mod-cm6 .HyperMD-header-2::before {
+  content: "";
+  display: inline-block;
+  width: 0.42em;
+  height: 0.42em;
+  margin-right: 0.55em;
+  background: var(--vh-accent);
+  vertical-align: 0.12em;
+}
+/* h3: 朱の太い線（左）。文字は少し字間を広げる */
+.markdown-preview-view h3,
+.markdown-source-view.mod-cm6 .HyperMD-header-3 {
+  letter-spacing: 0.06em;
+}
+/* h4: 朱の短い線を頭に置き、点線の下線 */
+.markdown-preview-view h4::before,
+.markdown-source-view.mod-cm6 .HyperMD-header-4::before {
+  content: "";
+  display: inline-block;
+  width: 0.9em;
+  height: 2px;
+  margin-right: 0.5em;
+  background: var(--vh-accent);
+  vertical-align: 0.3em;
+}
+/* h5・h6: 小さな朱の四角（h2の印の縮小）を頭に */
+.markdown-preview-view h5::before,
+.markdown-preview-view h6::before,
+.markdown-source-view.mod-cm6 .HyperMD-header-5::before,
+.markdown-source-view.mod-cm6 .HyperMD-header-6::before {
+  content: "";
+  display: inline-block;
+  width: 0.3em;
+  height: 0.3em;
+  margin-right: 0.5em;
+  background: var(--vh-muted);
+  vertical-align: 0.15em;
+}
+
 /* vault-home のブロック */
 .vh-calendar,
 .vh-day,
