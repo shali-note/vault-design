@@ -48,6 +48,7 @@
 100-Daily/yyyy/mm/yyyy-mm-dd.md
 200-Projects/<プロジェクト名>/HOME.md
 200-Projects/<プロジェクト名>/Notes/
+200-Projects/_Archives/yyyy/<プロジェクト名>/
 300-Schedule and Tasks/Schedule/yyyy/mm/yyyy-mm-dd_HHMM_件名.md
 300-Schedule and Tasks/Tasks/件名_addyymmdd.md
 300-Schedule and Tasks/Tasks/_Archives/yyyy/
@@ -72,7 +73,7 @@
 
 - ファイル名（2026-12-03 改訂）: 予定は `YYYY-MM-DD_HHMM_件名.md`（終日は `YYYY-MM-DD_件名.md`。`date` を後で変えてもファイルは動かさない）、タスクは `件名_addyymmdd.md`（`add` は登録日。末尾にして期限と混同しない。同名同日は `_2`）、ノートは `YYYY-MM-DD 件名.md`。
 - タスクの自動アーカイブ: `done` が true になると `Tasks/_Archives/<完了年>/` へ移し、false に戻すと `Tasks/` へ戻す。集計は `300` 全体が対象なので、移動しても完了済みの表には出る。（builder の判断に任せる部分は §9）
-- プロジェクトの完了は `status: done` にするだけで、フォルダは動かさない。進行中の一覧は `status: active` で絞る。
+- プロジェクトの完了（2026-12-03 改訂）: プロジェクト HOME の「プロジェクトを完了にする」ボタンで `status: done` と `end`（今日）を入れ、フォルダごと `200-Projects/_Archives/<終了年>/<名前>/` へ自動で移す。「再開する」で `status: active` に戻し、`end` を消してフォルダを戻す。手で `status` を変えても同じ。戻し先に同名フォルダがあれば移さず知らせる。`end` は完了するまで書かない。
 - プロジェクトの付け外しは、予定・タスクは `project` の書き換え、ノートはフォルダの移動で行う。
 
 ## 7. 画面と動き
