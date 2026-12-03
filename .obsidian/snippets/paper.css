@@ -102,6 +102,12 @@
 .vh-label {
   color: var(--vh-muted);
 }
+.vh-label-schedule {
+  color: #4a78a8;
+}
+.vh-label-task {
+  color: var(--vh-accent);
+}
 .vh-row {
   border-bottom: 1px solid var(--vh-line);
 }
