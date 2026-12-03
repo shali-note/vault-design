@@ -1,12 +1,10 @@
 filters:
   and:
-    - 'file.inFolder("200-Projects")'
-    - 'file.basename == "HOME"'
-    - 'status == "active"'
-
+    - file.inFolder("200-Projects")
+    - file.basename == "HOME"
+    - status == "active"
 formulas:
-  project_link: 'link(file.path, name)'
-
+  project_link: link(file.path, name)
 properties:
   formula.project_link:
     displayName: プロジェクト
@@ -14,14 +12,16 @@ properties:
     displayName: 概要
   note.start:
     displayName: 開始
-
 views:
   - type: table
     name: 進行中
-    sort:
-      - property: start
-        direction: DESC
     order:
       - formula.project_link
       - summary
       - start
+    sort:
+      - property: start
+        direction: DESC
+    columnSize:
+      formula.project_link: 133
+      note.summary: 244
