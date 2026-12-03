@@ -1,5 +1,7 @@
 # 手動用 Obsidian Vault 実装計画
 
+> **注記（2026-12-04）**: これは着手時の実装計画で、記録として残している。実装後に変わった点・足した機能は、設計書 `2026-12-03-new-vault-design.md` の §11 を参照。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 手動用の新しい Obsidian Vault（HOME・デイリー・プロジェクト・予定・タスク・ノート）と、それを動かす自作プラグイン `vault-home` を作る。
