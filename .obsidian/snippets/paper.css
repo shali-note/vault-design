@@ -183,6 +183,49 @@
   padding: 0 0.15em;
 }
 
+/* ---- ライブプレビュー（編集画面）の見出し・コード ---- */
+.markdown-source-view.mod-cm6 .HyperMD-header {
+  letter-spacing: 0.04em;
+}
+.markdown-source-view.mod-cm6 .HyperMD-header-1 {
+  border-bottom: 3px solid var(--vh-ink);
+  padding-bottom: 0.25em;
+  padding-top: 0.8em;
+}
+.markdown-source-view.mod-cm6 .HyperMD-header-2 {
+  border-bottom: 1px solid var(--vh-ink);
+  padding-bottom: 0.25em;
+  padding-top: 0.6em;
+}
+.markdown-source-view.mod-cm6 .HyperMD-header-3 {
+  border-left: 5px solid var(--vh-accent);
+  padding-left: 0.55em;
+  padding-top: 0.4em;
+}
+.markdown-source-view.mod-cm6 .HyperMD-header-4 {
+  border-bottom: 1px dotted var(--vh-rule);
+  padding-top: 0.3em;
+}
+/* コードブロック: 閲覧モードと同じ罫線の紙片 */
+.markdown-source-view.mod-cm6 .HyperMD-codeblock {
+  background: var(--vh-code-bg);
+  border-left: 1px solid var(--vh-line);
+  border-right: 1px solid var(--vh-line);
+  padding-left: 1em;
+}
+.markdown-source-view.mod-cm6 .HyperMD-codeblock-begin {
+  border-top: 1px solid var(--vh-line);
+  border-radius: 3px 3px 0 0;
+}
+.markdown-source-view.mod-cm6 .HyperMD-codeblock-end {
+  border-bottom: 1px solid var(--vh-line);
+  border-radius: 0 0 3px 3px;
+}
+/* 引用 */
+.markdown-source-view.mod-cm6 .HyperMD-quote {
+  color: var(--vh-ink-soft);
+}
+
 /* vault-home のブロック */
 .vh-calendar,
 .vh-day,
