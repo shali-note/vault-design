@@ -29,7 +29,7 @@
 }
 .markdown-preview-view h2 {
   border-bottom: 1px solid var(--vh-ink);
-  padding-bottom: 0.2em;
+  padding-bottom: 0.25em;
 }
 
 /* ---- 基本の書式（見出し・本文・コード・引用・表など）---- */
@@ -55,27 +55,27 @@
   --h4-font: var(--vh-serif);
   --h5-font: var(--vh-serif);
   --h6-font: var(--vh-serif);
-  --h1-size: 1.9em;
-  --h2-size: 1.5em;
-  --h3-size: 1.25em;
-  --h4-size: 1.1em;
-  --h5-size: 1em;
-  --h6-size: 0.9em;
-  --h1-weight: 500;
-  --h2-weight: 500;
-  --h3-weight: 500;
-  --h4-weight: 600;
-  --h5-weight: 600;
-  --h6-weight: 600;
+  --h1-size: 2.2em;
+  --h2-size: 1.7em;
+  --h3-size: 1.4em;
+  --h4-size: 1.2em;
+  --h5-size: 1.05em;
+  --h6-size: 1em;
+  --h1-weight: 700;
+  --h2-weight: 700;
+  --h3-weight: 700;
+  --h4-weight: 700;
+  --h5-weight: 700;
+  --h6-weight: 700;
   --h1-line-height: 1.4;
   --h2-line-height: 1.4;
   --h3-line-height: 1.5;
   --h1-color: var(--vh-ink);
   --h2-color: var(--vh-ink);
   --h3-color: var(--vh-ink);
-  --h4-color: var(--vh-ink-soft);
-  --h5-color: var(--vh-muted);
-  --h6-color: var(--vh-muted);
+  --h4-color: var(--vh-ink);
+  --h5-color: var(--vh-ink-soft);
+  --h6-color: var(--vh-ink-soft);
 
   /* インラインコード・コードブロック */
   --code-background: var(--vh-code-bg);
@@ -115,12 +115,28 @@
   letter-spacing: 0.04em;
 }
 .markdown-preview-view h1 {
-  border-bottom: 2px solid var(--vh-ink);
-  padding-bottom: 0.2em;
+  border-bottom: 3px solid var(--vh-ink);
+  padding-bottom: 0.25em;
+  margin-top: 1.6em;
+  margin-bottom: 0.6em;
+}
+.markdown-preview-view h2 {
+  margin-top: 1.5em;
+  margin-bottom: 0.5em;
 }
 .markdown-preview-view h3 {
-  border-left: 3px solid var(--vh-accent);
-  padding-left: 0.5em;
+  margin-top: 1.3em;
+}
+.markdown-preview-view h4 {
+  margin-top: 1.2em;
+}
+.markdown-preview-view h3 {
+  border-left: 5px solid var(--vh-accent);
+  padding-left: 0.55em;
+}
+.markdown-preview-view h4 {
+  border-bottom: 1px dotted var(--vh-rule);
+  padding-bottom: 0.1em;
 }
 .markdown-preview-view h5,
 .markdown-preview-view h6 {
