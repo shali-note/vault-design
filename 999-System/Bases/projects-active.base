@@ -14,7 +14,7 @@ properties:
     displayName: 開始
 views:
   - type: table
-    name: 進行中
+    name: 進行中のプロジェクト
     order:
       - formula.project_link
       - summary
