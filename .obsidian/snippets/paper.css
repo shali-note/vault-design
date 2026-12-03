@@ -448,6 +448,32 @@
   color: var(--vh-accent);
 }
 
+/* デイリーとHOME右側に埋め込んだ表まわり: 余白を詰め、h2の罫線も本文と同じに */
+.vh-embed h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  margin: 0.8em 0 0.3em;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+.vh-embed h2::before {
+  content: none;
+}
+.vh-embed h2::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--vh-rule);
+}
+.vh-embed p {
+  margin: 0;
+}
+.vh-embed .internal-embed,
+.vh-embed .bases-embed {
+  margin: 0;
+}
+
 /* vault-home のブロック */
 .vh-calendar,
 .vh-day,
