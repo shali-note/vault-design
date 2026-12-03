@@ -365,6 +365,71 @@
   vertical-align: 0.15em;
 }
 
+/* ---- 見出しの確定案: h1=二重線 / h2=右へ伸びる罫線 / h3=朱の太い線 / h4=朱の短い線 / h5・h6=ブロック状 ---- */
+.theme-light {
+  --h5-color: var(--vh-paper);
+  --h6-color: var(--vh-ink-soft);
+}
+/* h2: 題のあと、罫線が右端まで伸びる（朱の四角と墨の下線はやめる） */
+.markdown-preview-view h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.markdown-preview-view h2::before {
+  content: none;
+}
+.markdown-preview-view h2::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--vh-rule);
+}
+/* ライブプレビューは行を flex にできないので、行の中央に罫線を引き、題の文字の地で隠す */
+.markdown-source-view.mod-cm6 .HyperMD-header-2 {
+  border-bottom: none;
+  padding-bottom: 0;
+  background: linear-gradient(var(--vh-rule), var(--vh-rule)) 0 55% / 100% 1px no-repeat;
+}
+.markdown-source-view.mod-cm6 .HyperMD-header-2::before {
+  content: none;
+}
+.markdown-source-view.mod-cm6 .HyperMD-header-2 .cm-header-2 {
+  background: var(--background-primary);
+  padding-right: 0.7em;
+}
+/* h5: 墨のブロックに紙色の文字 / h6: 淡いブロックに細い枠 */
+.markdown-preview-view h5,
+.markdown-preview-view h6 {
+  display: inline-block;
+  padding: 0.1em 0.7em;
+  letter-spacing: 0.08em;
+}
+.markdown-preview-view h5 {
+  background: var(--vh-ink);
+}
+.markdown-preview-view h6 {
+  background: var(--vh-code-bg);
+  border: 1px solid var(--vh-line);
+}
+.markdown-preview-view h5::before,
+.markdown-preview-view h6::before,
+.markdown-source-view.mod-cm6 .HyperMD-header-5::before,
+.markdown-source-view.mod-cm6 .HyperMD-header-6::before {
+  content: none;
+}
+.markdown-source-view.mod-cm6 .HyperMD-header-5 .cm-header-5 {
+  background: var(--vh-ink);
+  padding: 0.1em 0.7em;
+}
+.markdown-source-view.mod-cm6 .HyperMD-header-6 .cm-header-6 {
+  background: var(--vh-code-bg);
+  border: 1px solid var(--vh-line);
+  padding: 0.1em 0.7em;
+}
+
 /* vault-home のブロック */
 .vh-calendar,
 .vh-day,
