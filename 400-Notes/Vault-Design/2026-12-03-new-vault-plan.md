@@ -12,7 +12,7 @@
 
 ## 改訂（2026-12-03、実装中に本人が決定）
 
-- 保存先: 予定 `300-Schedule and Tasks/Schedule/yyyy/mm/YYYY-MM-DD_件名.md`、タスク `300-Schedule and Tasks/Tasks/件名_addyymmdd.md`、完了タスクは `Tasks/_Archives/yyyy/`（`done` の変更で自動移動）。
+- 保存先: 予定 `300-Schedule and Tasks/Schedule/yyyy/mm/YYYY-MM-DD_HHMM_件名.md（終日は HHMM なし）`、タスク `300-Schedule and Tasks/Tasks/件名_addyymmdd.md`、完了タスクは `Tasks/_Archives/yyyy/`（`done` の変更で自動移動）。
 - Task 4（命名）と Task 5（Repository）に影響し、`archive` 判定を `src/domain/archive.ts`、フォルダ定数を `src/domain/paths.ts` に置く。以下の Global Constraints のファイル名は、この改訂が優先。
 
 ## Global Constraints
