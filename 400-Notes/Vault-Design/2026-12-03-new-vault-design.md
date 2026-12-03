@@ -110,7 +110,7 @@
 
 ## 10. 未決事項（本人の確認待ち）
 
-- （決定済み）Vault は `D:\Documentsault-design\`。プロジェクトのメモは `400-Notes/Vault-Design/`。
+- （決定済み）Vault は `D:\Documents\vault-design\`。プロジェクトのメモは `400-Notes/Vault-Design/`。
 
 ## 11. その後の変更（2026-12-04）
 
