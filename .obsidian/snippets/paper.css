@@ -83,8 +83,11 @@
 .vh-cell.vh-selected {
   background: var(--background-secondary);
 }
-.vh-marker {
+.vh-marker-task {
   background: var(--vh-accent);
+}
+.vh-marker-schedule {
+  background: #4a78a8;
 }
 .vh-dayhead {
   font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
