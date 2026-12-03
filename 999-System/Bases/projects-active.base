@@ -4,8 +4,11 @@ filters:
     - 'file.basename == "HOME"'
     - 'status == "active"'
 
+formulas:
+  project_link: 'link(file.path, name)'
+
 properties:
-  note.name:
+  formula.project_link:
     displayName: プロジェクト
   note.summary:
     displayName: 概要
@@ -19,6 +22,6 @@ views:
       - property: start
         direction: DESC
     order:
-      - file.name
+      - formula.project_link
       - summary
       - start
