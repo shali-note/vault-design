@@ -1,7 +1,6 @@
 filters:
   and:
     - file.inFolder("200-Projects")
-    - file.basename == "HOME"
     - status == "active"
 formulas:
   project_link: link(file.path, name)

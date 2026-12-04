@@ -2,7 +2,7 @@ filters:
   and:
     - file.inFolder("300-Schedule and Tasks")
     - kind == "schedule"
-    - project == this.name
+    - file.hasLink(this.file)
 properties:
   note.date:
     displayName: 日付

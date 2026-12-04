@@ -100,6 +100,14 @@ function projectOf(path) {
   }
   return parts.length >= 3 && parts[1] ? { name: parts[1], archived: false } : null;
 }
+function isProjectHome(path) {
+  const parts = path.split("/");
+  if (parts[0] !== "200-Projects") return false;
+  if (parts[1] === "_Archives") {
+    return parts.length === 5 && !!parts[3] && parts[4] === `${parts[3]}.md`;
+  }
+  return parts.length === 3 && !!parts[1] && parts[2] === `${parts[1]}.md`;
+}
 
 // src/ui/live.ts
 var import_obsidian = require("obsidian");
@@ -269,6 +277,7 @@ function openAddProjectModal(app, repo) {
     { heading: "\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u3092\u8FFD\u52A0", titleLabel: "\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u540D", askProject: false, summary: true },
     async (r) => {
       const file = await repo.createProject({ name: r.title, summary: r.summary });
+      if (!file) return;
       await app.workspace.getLeaf(false).openFile(file);
     }
   ).open();
@@ -307,6 +316,17 @@ function renderAddBlock(app, repo, el, ctx) {
 // src/ui/calendar-block.ts
 var import_obsidian5 = require("obsidian");
 
+// src/domain/project.ts
+function projectLink(name) {
+  return name ? `[[${name}]]` : "";
+}
+function projectName(value) {
+  if (typeof value !== "string") return "";
+  const m = /^\[\[([^\]|]*)(?:\|[^\]]*)?\]\]$/.exec(value.trim());
+  if (!m) return value;
+  return m[1].split("/").pop().replace(/\.md$/, "");
+}
+
 // src/domain/query.ts
 var str = (v) => typeof v === "string" ? v : "";
 function validYMD(v) {
@@ -316,7 +336,7 @@ function validYMD(v) {
 function parseItem(path, fm) {
   const base = path.split("/").pop().replace(/\.md$/, "");
   const title = str(fm.title) || base;
-  const project = str(fm.project);
+  const project = projectName(fm.project);
   if (fm.kind === "schedule") {
     const date = validYMD(fm.date);
     if (!date) return null;
@@ -665,7 +685,7 @@ function archiveTarget(path, done, doneDate, today) {
 }
 function projectArchiveTarget(homePath, status, end, today) {
   const project = projectOf(homePath);
-  if (!project || !homePath.endsWith("/HOME.md")) return null;
+  if (!project || !isProjectHome(homePath)) return null;
   if (status === "done" && !project.archived) {
     return `${FOLDERS.projectArchives}/${(end ?? today).slice(0, 4)}/${project.name}`;
   }
@@ -782,16 +802,14 @@ var Repository = class {
     }
     return items;
   }
-  /** status が done でないプロジェクト。 */
+  /** status が done でないプロジェクト(進行中のフォルダにあるもの)。 */
   listProjects() {
-    const re = new RegExp(`^${FOLDERS.projects}/([^/]+)/HOME\\.md$`);
     const out = [];
     for (const f of this.app.vault.getMarkdownFiles()) {
-      const m = re.exec(f.path);
-      if (!m) continue;
+      if (!isProjectHome(f.path) || projectOf(f.path)?.archived) continue;
       const status = this.app.metadataCache.getFileCache(f)?.frontmatter?.status;
       if (status === "done") continue;
-      out.push({ name: m[1], path: f.path });
+      out.push({ name: f.basename, path: f.path });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -811,7 +829,7 @@ var Repository = class {
     await this.setRequiredProps("schedule", file, (fm) => {
       fm.kind = "schedule";
       fm.title = i.title;
-      fm.project = i.project;
+      fm.project = projectLink(i.project);
       fm.date = i.date;
       if (i.start) fm.start = i.start;
       if (i.end) fm.end = i.end;
@@ -832,7 +850,7 @@ var Repository = class {
     await this.setRequiredProps("task", file, (fm) => {
       fm.kind = "task";
       fm.title = i.title;
-      fm.project = i.project;
+      fm.project = projectLink(i.project);
       if (i.due) fm.due = i.due;
       fm.done = false;
     });
@@ -848,21 +866,30 @@ var Repository = class {
     });
     const file = await this.createUnique(folder, noteFileName(created, i.title), content);
     await this.setRequiredProps("note", file, (fm) => {
-      if (i.project) fm.project = i.project;
+      if (i.project) fm.project = projectLink(i.project);
       fm.created = created;
     });
     return file;
   }
+  /**
+   * プロジェクトを作る。HOME は `<名前>/<名前>.md`。
+   * `[[名前]]` が別のノートを指さないよう、同じ名前のファイルやフォルダがあれば作らない(null)。
+   */
   async createProject(i) {
     const name = sanitizeFileName(i.name);
     const base = `${FOLDERS.projects}/${name}`;
+    const taken = this.app.vault.getMarkdownFiles().some((f) => f.basename === name) || this.app.vault.getAbstractFileByPath((0, import_obsidian8.normalizePath)(base)) !== null;
+    if (taken) {
+      new import_obsidian8.Notice(`\u300C${name}\u300D\u3068\u540C\u3058\u540D\u524D\u306E\u30CE\u30FC\u30C8\u304B\u30D5\u30A9\u30EB\u30C0\u304C\u3059\u3067\u306B\u3042\u308A\u307E\u3059\u3002\u5225\u306E\u540D\u524D\u306B\u3057\u3066\u304F\u3060\u3055\u3044`);
+      return null;
+    }
     await this.ensureFolder(`${base}/Notes`);
     const content = await this.templateContent("project", {
       title: name,
       name,
       summary: i.summary
     });
-    const file = await this.createUnique(base, "HOME.md", content);
+    const file = await this.createUnique(base, `${name}.md`, content);
     await this.setRequiredProps("project", file, (fm) => {
       fm.name = name;
       fm.status = "active";
@@ -874,7 +901,7 @@ var Repository = class {
   }
   /** プロジェクトの HOME の status。プロジェクトの HOME でなければ undefined。 */
   getProjectStatus(path) {
-    if (!projectOf(path) || !path.endsWith("/HOME.md")) return void 0;
+    if (!isProjectHome(path)) return void 0;
     const f = this.app.vault.getAbstractFileByPath(path);
     if (!(f instanceof import_obsidian8.TFile)) return void 0;
     const status = this.app.metadataCache.getFileCache(f)?.frontmatter?.status;
@@ -946,9 +973,8 @@ var Repository = class {
   findProjectFolder(name) {
     const safe = sanitizeFileName(name);
     for (const f of this.app.vault.getMarkdownFiles()) {
-      const p = projectOf(f.path);
-      if (p && p.name === safe && f.path.endsWith("/HOME.md")) {
-        return f.path.slice(0, -"/HOME.md".length);
+      if (isProjectHome(f.path) && f.basename === safe) {
+        return f.path.slice(0, f.path.lastIndexOf("/"));
       }
     }
     return `${FOLDERS.projects}/${safe}`;
@@ -958,7 +984,7 @@ var Repository = class {
    * 200-Projects/_Archives/<終了年> の間で移す。手で status を変えた場合にも効く。
    */
   async syncProjectArchive(file) {
-    if (!file.path.endsWith("/HOME.md") || !projectOf(file.path)) return;
+    if (!isProjectHome(file.path)) return;
     if (this.syncing.has(file.path)) return;
     const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
     if (!fm || fm.status !== "active" && fm.status !== "done") return;

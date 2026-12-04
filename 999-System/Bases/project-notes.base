@@ -1,7 +1,7 @@
 filters:
   and:
     - file.inFolder("200-Projects")
-    - project == this.name
+    - file.hasLink(this.file)
     - file.name != "HOME.md"
 properties:
   note.created:
