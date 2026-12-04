@@ -1,0 +1,1160 @@
+"use strict";
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+// src/main.ts
+var main_exports = {};
+__export(main_exports, {
+  default: () => VaultHomePlugin
+});
+module.exports = __toCommonJS(main_exports);
+var import_obsidian9 = require("obsidian");
+
+// src/domain/dates.ts
+var pad = (n) => String(n).padStart(2, "0");
+function toYMD(d) {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+function parseYMD(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const date = new Date(y, mo - 1, d);
+  if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d) {
+    return null;
+  }
+  return date;
+}
+function addMonths(year, month, delta) {
+  const index = year * 12 + (month - 1) + delta;
+  return { year: Math.floor(index / 12), month: (index % 12 + 12) % 12 + 1 };
+}
+function monthGrid(year, month) {
+  const first = new Date(year, month - 1, 1);
+  const offset = (first.getDay() + 6) % 7;
+  const start = new Date(year, month - 1, 1 - offset);
+  const weeks = [];
+  for (let w = 0; ; w++) {
+    const week = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7 + i);
+      week.push({ date: toYMD(d), inMonth: d.getMonth() === month - 1 && d.getFullYear() === year });
+    }
+    weeks.push(week);
+    const lastDay = new Date(year, month, 0);
+    if (week.some((c) => c.date === toYMD(lastDay))) break;
+  }
+  return weeks;
+}
+function formatMonthLabel(year, month) {
+  return `${year}\u5E74${pad(month)}\u6708`;
+}
+
+// src/ui/add-block.ts
+var import_obsidian3 = require("obsidian");
+
+// src/domain/paths.ts
+var ITEMS = "300-Schedule and Tasks";
+var FOLDERS = {
+  daily: "100-Daily",
+  projects: "200-Projects",
+  projectArchives: "200-Projects/_Archives",
+  items: ITEMS,
+  schedule: `${ITEMS}/Schedule`,
+  tasks: `${ITEMS}/Tasks`,
+  archives: `${ITEMS}/Tasks/_Archives`,
+  inbox: "400-Notes/_Inbox",
+  templates: "999-System/Templates"
+};
+var TEMPLATE_FILES = {
+  daily: "Daily.md",
+  project: "Project-HOME.md",
+  task: "Task.md",
+  schedule: "Schedule.md",
+  note: "Note.md"
+};
+function scheduleFolder(date) {
+  const [y, m] = date.split("-");
+  return `${FOLDERS.schedule}/${y}/${m}`;
+}
+function projectOf(path) {
+  const parts = path.split("/");
+  if (parts[0] !== "200-Projects") return null;
+  if (parts[1] === "_Archives") {
+    return parts.length >= 5 && parts[3] ? { name: parts[3], archived: true } : null;
+  }
+  return parts.length >= 3 && parts[1] ? { name: parts[1], archived: false } : null;
+}
+
+// src/ui/live.ts
+var import_obsidian = require("obsidian");
+function attachLive(app, el, ctx, render) {
+  const child = new import_obsidian.MarkdownRenderChild(el);
+  const redraw = (0, import_obsidian.debounce)(render, 300, true);
+  child.registerEvent(app.metadataCache.on("changed", redraw));
+  child.registerEvent(app.vault.on("delete", redraw));
+  child.registerEvent(app.vault.on("rename", redraw));
+  ctx.addChild(child);
+  render();
+}
+
+// src/ui/modals.ts
+var import_obsidian2 = require("obsidian");
+function resolveDate(mode, custom) {
+  const d = /* @__PURE__ */ new Date();
+  if (mode === "none") return void 0;
+  if (mode === "tomorrow") d.setDate(d.getDate() + 1);
+  if (mode === "custom") return custom || void 0;
+  return toYMD(d);
+}
+var FormModal = class extends import_obsidian2.Modal {
+  constructor(app, repo, spec, onSubmit) {
+    super(app);
+    this.repo = repo;
+    this.spec = spec;
+    this.onSubmit = onSubmit;
+    this.result = { project: "", title: "", summary: "" };
+    this.mode = "today";
+    this.customDate = toYMD(/* @__PURE__ */ new Date());
+    if (spec.presetProject) this.result.project = spec.presetProject;
+  }
+  onOpen() {
+    const { contentEl, spec } = this;
+    contentEl.createEl("h3", { text: spec.heading });
+    if (spec.askProject && !spec.presetProject) {
+      new import_obsidian2.Setting(contentEl).setName("\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8").addDropdown((dd) => {
+        dd.addOption("", "\u306A\u3057");
+        for (const p of this.repo.listProjects()) dd.addOption(p.name, p.name);
+        dd.onChange((v) => this.result.project = v);
+      });
+    }
+    new import_obsidian2.Setting(contentEl).setName(spec.titleLabel).addText((t) => {
+      t.onChange((v) => this.result.title = v);
+      t.inputEl.focus();
+      t.inputEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.isComposing) void this.submit();
+      });
+    });
+    if (spec.date) {
+      let custom;
+      new import_obsidian2.Setting(contentEl).setName(spec.date.label).addDropdown((dd) => {
+        dd.addOption("today", "\u4ECA\u65E5");
+        dd.addOption("tomorrow", "\u660E\u65E5");
+        dd.addOption("custom", "\u65E5\u4ED8\u3092\u6307\u5B9A");
+        if (spec.date.allowNone) dd.addOption("none", "\u671F\u9650\u306A\u3057");
+        dd.setValue(this.mode);
+        dd.onChange((v) => {
+          this.mode = v;
+          custom.toggle(this.mode === "custom");
+        });
+      }).addText((t) => {
+        custom = t.inputEl;
+        t.inputEl.type = "date";
+        t.setValue(this.customDate);
+        t.onChange((v) => this.customDate = v);
+        t.inputEl.hide();
+      });
+    }
+    if (spec.time) {
+      new import_obsidian2.Setting(contentEl).setName("\u958B\u59CB\u30FB\u7D42\u4E86\uFF08\u7A7A\u306A\u3089\u7D42\u65E5\uFF09").addText((t) => {
+        t.inputEl.type = "time";
+        t.onChange((v) => this.result.start = v || void 0);
+      }).addText((t) => {
+        t.inputEl.type = "time";
+        t.onChange((v) => this.result.end = v || void 0);
+      });
+    }
+    if (spec.summary) {
+      new import_obsidian2.Setting(contentEl).setName("\u6982\u8981\uFF08\u4E00\u884C\uFF09").addText(
+        (t) => t.onChange((v) => this.result.summary = v)
+      );
+    }
+    this.error = contentEl.createDiv({ cls: "vh-error" });
+    new import_obsidian2.Setting(contentEl).addButton(
+      (b) => b.setButtonText("\u4F5C\u6210").setCta().onClick(() => void this.submit())
+    );
+  }
+  async submit() {
+    if (!this.result.title.trim()) {
+      this.error.setText("\u4EF6\u540D\u3092\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044");
+      return;
+    }
+    if (this.spec.date && this.mode === "custom" && !this.customDate) {
+      this.error.setText("\u65E5\u4ED8\u3092\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044");
+      return;
+    }
+    if (this.spec.date) {
+      this.result.date = resolveDate(this.mode, this.customDate);
+    }
+    this.close();
+    await this.onSubmit({ ...this.result, title: this.result.title.trim() });
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+};
+function openAddScheduleModal(app, repo, presetProject) {
+  new FormModal(
+    app,
+    repo,
+    {
+      heading: "\u4E88\u5B9A\u3092\u8FFD\u52A0",
+      titleLabel: "\u4EF6\u540D",
+      askProject: true,
+      presetProject,
+      date: { label: "\u65E5\u4ED8", allowNone: false },
+      time: true
+    },
+    async (r) => {
+      const file = await repo.createSchedule({
+        project: r.project,
+        title: r.title,
+        date: r.date,
+        start: r.start,
+        end: r.end
+      });
+      new import_obsidian2.Notice(`\u4E88\u5B9A\u3092\u8FFD\u52A0\u3057\u307E\u3057\u305F: ${r.title}`);
+      await app.workspace.getLeaf(false).openFile(file);
+    }
+  ).open();
+}
+function openAddTaskModal(app, repo, presetProject) {
+  new FormModal(
+    app,
+    repo,
+    {
+      heading: "\u30BF\u30B9\u30AF\u3092\u8FFD\u52A0",
+      titleLabel: "\u4EF6\u540D",
+      askProject: true,
+      presetProject,
+      date: { label: "\u671F\u9650", allowNone: true }
+    },
+    async (r) => {
+      const file = await repo.createTask({ project: r.project, title: r.title, due: r.date });
+      new import_obsidian2.Notice(`\u30BF\u30B9\u30AF\u3092\u8FFD\u52A0\u3057\u307E\u3057\u305F: ${r.title}`);
+      await app.workspace.getLeaf(false).openFile(file);
+    }
+  ).open();
+}
+function openAddNoteModal(app, repo, presetProject) {
+  new FormModal(
+    app,
+    repo,
+    { heading: "\u30CE\u30FC\u30C8\u3092\u8FFD\u52A0", titleLabel: "\u30BF\u30A4\u30C8\u30EB", askProject: true, presetProject },
+    async (r) => {
+      const file = await repo.createNote({ project: r.project, title: r.title });
+      await app.workspace.getLeaf(false).openFile(file);
+    }
+  ).open();
+}
+function openAddProjectModal(app, repo) {
+  new FormModal(
+    app,
+    repo,
+    { heading: "\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u3092\u8FFD\u52A0", titleLabel: "\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u540D", askProject: false, summary: true },
+    async (r) => {
+      const file = await repo.createProject({ name: r.title, summary: r.summary });
+      await app.workspace.getLeaf(false).openFile(file);
+    }
+  ).open();
+}
+
+// src/ui/add-block.ts
+function renderAddBlock(app, repo, el, ctx) {
+  const file = app.vault.getAbstractFileByPath(ctx.sourcePath);
+  const currentPath = () => file instanceof import_obsidian3.TFile ? file.path : ctx.sourcePath;
+  attachLive(app, el, ctx, () => {
+    el.empty();
+    const path = currentPath();
+    const project = projectOf(path)?.name;
+    const bar = el.createDiv({ cls: "vh-add-bar" });
+    const add = (label, run, cls = "vh-btn") => bar.createEl("button", { text: label, cls }).addEventListener("click", run);
+    add("\uFF0B \u4E88\u5B9A", () => openAddScheduleModal(app, repo, project));
+    add("\uFF0B \u30BF\u30B9\u30AF", () => openAddTaskModal(app, repo, project));
+    add("\uFF0B \u30CE\u30FC\u30C8", () => openAddNoteModal(app, repo, project));
+    const status = repo.getProjectStatus(path);
+    if (status === "active") {
+      add(
+        "\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u3092\u5B8C\u4E86\u306B\u3059\u308B",
+        () => void repo.setProjectStatus(currentPath(), "done"),
+        "vh-btn vh-btn-close"
+      );
+    } else if (status === "done") {
+      add(
+        "\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u3092\u518D\u958B\u3059\u308B",
+        () => void repo.setProjectStatus(currentPath(), "active"),
+        "vh-btn vh-btn-close"
+      );
+    }
+  });
+}
+
+// src/ui/calendar-block.ts
+var import_obsidian5 = require("obsidian");
+
+// src/domain/query.ts
+var str = (v) => typeof v === "string" ? v : "";
+function validYMD(v) {
+  const s = str(v);
+  return s && parseYMD(s) ? s : void 0;
+}
+function parseItem(path, fm) {
+  const base = path.split("/").pop().replace(/\.md$/, "");
+  const title = str(fm.title) || base;
+  const project = str(fm.project);
+  if (fm.kind === "schedule") {
+    const date = validYMD(fm.date);
+    if (!date) return null;
+    return {
+      kind: "schedule",
+      path,
+      title,
+      project,
+      date,
+      start: str(fm.start) || void 0,
+      end: str(fm.end) || void 0
+    };
+  }
+  if (fm.kind === "task") {
+    return {
+      kind: "task",
+      path,
+      title,
+      project,
+      due: validYMD(fm.due),
+      done: fm.done === true,
+      doneDate: validYMD(fm.doneDate)
+    };
+  }
+  return null;
+}
+function itemsOnDate(items, date) {
+  const schedules = items.filter((i) => i.kind === "schedule" && i.date === date).sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || a.title.localeCompare(b.title));
+  const tasks = items.filter((i) => i.kind === "task" && i.due === date).sort((a, b) => a.title.localeCompare(b.title));
+  return { schedules, tasks };
+}
+function markerDates(items, year, month) {
+  const prefix = toYMD(new Date(year, month - 1, 1)).slice(0, 7);
+  const out = /* @__PURE__ */ new Map();
+  for (const i of items) {
+    const d = i.kind === "schedule" ? i.date : i.due;
+    if (!d || !d.startsWith(prefix)) continue;
+    const m = out.get(d) ?? { schedule: false, task: false };
+    if (i.kind === "schedule") m.schedule = true;
+    else m.task = true;
+    out.set(d, m);
+  }
+  return out;
+}
+
+// src/ui/day-block.ts
+var import_obsidian4 = require("obsidian");
+function fileAt(app, path) {
+  const f = app.vault.getAbstractFileByPath(path);
+  return f instanceof import_obsidian4.TFile ? f : null;
+}
+function open(app, file) {
+  if (file) void app.workspace.getLeaf(false).openFile(file);
+}
+function renderRows(app, repo, el, schedules, tasks, emptyText) {
+  if (schedules.length === 0 && tasks.length === 0) {
+    el.createDiv({ cls: "vh-empty", text: emptyText });
+    return;
+  }
+  if (schedules.length > 0) {
+    el.createDiv({ cls: "vh-label vh-label-schedule", text: "\u4E88\u5B9A" });
+    for (const s of schedules) {
+      const row = el.createDiv({ cls: "vh-row" });
+      row.createSpan({ cls: "vh-dotslot" }).createSpan({ cls: "vh-marker vh-marker-schedule" });
+      row.createSpan({ cls: "vh-time", text: s.start ? s.start : "\u7D42\u65E5" });
+      const sFile = fileAt(app, s.path);
+      const title = row.createSpan({ cls: "vh-title", text: s.title });
+      title.addEventListener("click", () => open(app, sFile));
+      if (s.project) row.createSpan({ cls: "vh-project", text: s.project });
+    }
+  }
+  if (tasks.length > 0) {
+    el.createDiv({ cls: "vh-label vh-label-task", text: "\u30BF\u30B9\u30AF" });
+    for (const t of tasks) {
+      const row = el.createDiv({ cls: "vh-row" });
+      const tFile = fileAt(app, t.path);
+      const box = row.createEl("input", { type: "checkbox", cls: "vh-check" });
+      box.checked = t.done;
+      box.addEventListener("change", () => {
+        if (tFile) void repo.setTaskDone(tFile, box.checked);
+      });
+      const title = row.createSpan({ cls: "vh-title", text: t.title });
+      if (t.done) title.addClass("vh-done");
+      title.addEventListener("click", () => open(app, tFile));
+      if (t.project) row.createSpan({ cls: "vh-project", text: t.project });
+      if (t.due) row.createSpan({ cls: "vh-due", text: t.due.slice(5).replace("-", "/") });
+    }
+  }
+}
+function renderDayBlock(app, _repo, el, ctx) {
+  const date = ctx.sourcePath.split("/").pop().replace(/\.md$/, "");
+  if (!parseYMD(date)) {
+    el.createDiv({ cls: "vh-empty", text: "\u30D5\u30A1\u30A4\u30EB\u540D\u304C\u65E5\u4ED8\uFF08YYYY-MM-DD\uFF09\u306E\u30CE\u30FC\u30C8\u3067\u4F7F\u3048\u307E\u3059" });
+    return;
+  }
+  el.addClass("vh-embed");
+  const child = new import_obsidian4.MarkdownRenderChild(el);
+  ctx.addChild(child);
+  const md = [
+    "## \u4E88\u5B9A",
+    "![[daily-schedule.base#\u4E88\u5B9A]]",
+    "",
+    "## \u30BF\u30B9\u30AF",
+    "![[daily-tasks.base#\u30BF\u30B9\u30AF]]",
+    ""
+  ].join("\n");
+  void import_obsidian4.MarkdownRenderer.render(app, md, el, ctx.sourcePath, child);
+}
+
+// src/ui/calendar-block.ts
+var WEEKDAYS = ["\u6708", "\u706B", "\u6C34", "\u6728", "\u91D1", "\u571F", "\u65E5"];
+function dayLabel(date) {
+  const d = parseYMD(date);
+  const wd = WEEKDAYS[(d.getDay() + 6) % 7];
+  return `${d.getMonth() + 1}\u6708${d.getDate()}\u65E5\uFF08${wd}\uFF09`;
+}
+function renderCalendarBlock(app, repo, el, ctx) {
+  const now = /* @__PURE__ */ new Date();
+  let year = now.getFullYear();
+  let month = now.getMonth() + 1;
+  let selected = toYMD(now);
+  const render = () => {
+    const today = toYMD(/* @__PURE__ */ new Date());
+    const items = repo.loadItems();
+    el.empty();
+    const root = el.createDiv({ cls: "vh-calendar" });
+    const head = root.createDiv({ cls: "vh-head" });
+    head.createSpan({ cls: "vh-today", text: dayLabel(today) });
+    const daily = head.createEl("button", { cls: "vh-btn vh-btn-main" });
+    daily.setText(repo.findDaily(today) ? "\u4ECA\u65E5\u306E\u30C7\u30A4\u30EA\u30FC\u3092\u958B\u304F" : "\u4ECA\u65E5\u306E\u30C7\u30A4\u30EA\u30FC\u3092\u4F5C\u308B");
+    daily.addEventListener("click", async () => {
+      const f = await repo.openOrCreateDaily(today);
+      await app.workspace.getLeaf(false).openFile(f);
+    });
+    const nav = root.createDiv({ cls: "vh-nav" });
+    const go = (delta) => {
+      ({ year, month } = addMonths(year, month, delta));
+      render();
+    };
+    nav.createEl("button", { cls: "vh-btn", text: "\u226A" }).addEventListener("click", () => go(-1));
+    nav.createSpan({ cls: "vh-month", text: formatMonthLabel(year, month) });
+    nav.createEl("button", { cls: "vh-btn", text: "\u226B" }).addEventListener("click", () => go(1));
+    const grid = root.createDiv({ cls: "vh-grid" });
+    for (const w of WEEKDAYS) grid.createDiv({ cls: "vh-wd", text: w });
+    const markers = markerDates(items, year, month);
+    for (const week of monthGrid(year, month)) {
+      for (const cell of week) {
+        const c = grid.createEl("button", { cls: "vh-cell" });
+        c.setText(String(Number(cell.date.slice(8))));
+        if (!cell.inMonth) c.addClass("vh-out");
+        if (cell.date === today) c.addClass("vh-is-today");
+        if (cell.date === selected) c.addClass("vh-selected");
+        const mk = cell.inMonth ? markers.get(cell.date) : void 0;
+        if (mk) {
+          const dots = c.createSpan({ cls: "vh-markers" });
+          if (mk.schedule) dots.createSpan({ cls: "vh-marker vh-marker-schedule" });
+          if (mk.task) dots.createSpan({ cls: "vh-marker vh-marker-task" });
+        }
+        c.addEventListener("click", () => {
+          selected = cell.date;
+          render();
+        });
+      }
+    }
+    const list = root.createDiv({ cls: "vh-daylist" });
+    const heading = list.createDiv({ cls: "vh-dayhead" });
+    heading.createSpan({ text: dayLabel(selected) });
+    const dailyFile = repo.findDaily(selected);
+    if (dailyFile instanceof import_obsidian5.TFile) {
+      const link = heading.createEl("a", { cls: "vh-link", text: "\u30C7\u30A4\u30EA\u30FC\u3092\u958B\u304F" });
+      link.addEventListener("click", () => void app.workspace.getLeaf(false).openFile(dailyFile));
+    }
+    const { schedules, tasks } = itemsOnDate(items, selected);
+    renderRows(app, repo, list, schedules, tasks, "\u4E88\u5B9A\u30FB\u30BF\u30B9\u30AF\u306F\u3042\u308A\u307E\u305B\u3093");
+  };
+  attachLive(app, el, ctx, render);
+}
+
+// src/ui/home-block.ts
+var import_obsidian7 = require("obsidian");
+
+// src/domain/home-options.ts
+var NOTE_TASKS_BASE = "@notes";
+var NOTE_TASKS = { base: NOTE_TASKS_BASE, view: "\u30CE\u30FC\u30C8\u5185\u306E\u30BF\u30B9\u30AF" };
+var DEFAULT_TASKS = [
+  { base: "tasks-home", view: "\u671F\u9650\u8D85\u904E" },
+  { base: "tasks-home", view: "\u4ECA\u65E5" },
+  { base: "tasks-home", view: "\u3053\u308C\u304B\u3089" },
+  { base: "tasks-home", view: "\u671F\u9650\u306A\u3057" },
+  NOTE_TASKS
+];
+var DEFAULT_PROJECTS = [
+  { base: "projects-active", view: "\u9032\u884C\u4E2D\u306E\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8" }
+];
+var ALIASES = {
+  overdue: DEFAULT_TASKS[0],
+  today: DEFAULT_TASKS[1],
+  upcoming: DEFAULT_TASKS[2],
+  none: DEFAULT_TASKS[3],
+  "note-tasks": NOTE_TASKS,
+  all: { base: "tasks-all", view: "\u5168\u3066" },
+  "all-incomplete": { base: "tasks-all", view: "\u672A\u5B8C\u4E86" },
+  "all-incomplate": { base: "tasks-all", view: "\u672A\u5B8C\u4E86" }
+  // 綴りの揺れを許す
+};
+function parseRefs(value, fallback, allowOn) {
+  const out = [];
+  const same = (a, b) => a.base === b.base && a.view === b.view;
+  let any = false;
+  for (const raw of value.split(/[,、]/)) {
+    const entry = raw.trim();
+    if (!entry) continue;
+    any = true;
+    const key = entry.toLowerCase();
+    if (key === "off") return [];
+    if (allowOn && key === "on") {
+      for (const r of fallback) if (!out.some((o) => same(o, r))) out.push(r);
+      continue;
+    }
+    const hash = entry.indexOf("#");
+    const ref = hash >= 0 ? { base: entry.slice(0, hash).trim().replace(/\.base$/i, ""), view: entry.slice(hash + 1).trim() } : ALIASES[key] ?? { base: entry.replace(/\.base$/i, ""), view: "" };
+    if (!out.some((o) => same(o, ref))) out.push(ref);
+  }
+  return any ? out : [...fallback];
+}
+function parseHomeOptions(source) {
+  let tasks = [...DEFAULT_TASKS];
+  let projects = [...DEFAULT_PROJECTS];
+  for (const line of source.split(/\r?\n/)) {
+    const m = /^\s*(tasks|projects)\s*[:：]\s*(.*)$/i.exec(line);
+    if (!m) continue;
+    if (m[1].toLowerCase() === "tasks") tasks = parseRefs(m[2], DEFAULT_TASKS, false);
+    else projects = parseRefs(m[2], DEFAULT_PROJECTS, true);
+  }
+  return { tasks, projects };
+}
+
+// src/ui/note-tasks-block.ts
+var import_obsidian6 = require("obsidian");
+function renderNoteTasks(app, repo, el, ctx, parent) {
+  const heading = el.createDiv();
+  void import_obsidian6.MarkdownRenderer.render(app, `## ${NOTE_TASKS.view}`, heading, ctx.sourcePath, parent);
+  const body = el.createDiv({ cls: "vh-ntasks" });
+  const render = async () => {
+    const rows = await repo.loadNoteTasks();
+    const today = toYMD(/* @__PURE__ */ new Date());
+    body.empty();
+    if (rows.length === 0) {
+      body.createDiv({ cls: "vh-empty", text: "\u30CE\u30FC\u30C8\u306E\u4E2D\u306E\u672A\u5B8C\u4E86\u30BF\u30B9\u30AF\u306F\u3042\u308A\u307E\u305B\u3093" });
+      return;
+    }
+    const table = body.createEl("table", { cls: "vh-ntable" });
+    const head = table.createTHead().createEl("tr");
+    for (const h of ["\u30BF\u30B9\u30AF\u540D", "\u30D5\u30A1\u30A4\u30EB", "\u671F\u9650"]) head.createEl("th", { text: h });
+    const tbody = table.createTBody();
+    for (const r of rows) {
+      const tr = tbody.createEl("tr");
+      const file = app.vault.getAbstractFileByPath(r.filePath);
+      const nameCell = tr.createEl("td", { cls: "vh-ntable-title" });
+      const box = nameCell.createEl("input", { type: "checkbox", cls: "vh-check" });
+      box.addEventListener("change", () => void repo.setNoteTaskDone(r, box.checked));
+      nameCell.createSpan({ text: r.title });
+      const fileCell = tr.createEl("td", { cls: "vh-ntable-file" });
+      const link = fileCell.createEl("a", { cls: "vh-link", text: file instanceof import_obsidian6.TFile ? file.basename : r.filePath });
+      link.addEventListener("click", () => {
+        if (file instanceof import_obsidian6.TFile) {
+          void app.workspace.getLeaf(false).openFile(file, { eState: { line: r.line } });
+        }
+      });
+      const project = projectOf(r.filePath)?.name;
+      if (project) fileCell.createSpan({ cls: "vh-project", text: ` ${project}` });
+      const dueCell = tr.createEl("td", { cls: "vh-ntable-due" });
+      if (r.due) {
+        dueCell.setText(r.due);
+        if (r.due < today) dueCell.addClass("vh-overdue");
+      }
+    }
+  };
+  attachLive(app, body, ctx, () => void render());
+}
+
+// src/ui/home-block.ts
+async function checkRef(app, ref, sourcePath) {
+  if (!ref.view) return `\u300C${ref.base}\u300D\u306F\u300CBase\u540D#\u30D3\u30E5\u30FC\u540D\u300D\u306E\u5F62\u3067\u66F8\u3044\u3066\u304F\u3060\u3055\u3044`;
+  const file = app.metadataCache.getFirstLinkpathDest(`${ref.base}.base`, sourcePath);
+  if (!file) return `Base\u300C${ref.base}\u300D\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093`;
+  try {
+    const yaml = (0, import_obsidian7.parseYaml)(await app.vault.cachedRead(file));
+    const names = (yaml?.views ?? []).map((v) => v.name);
+    if (!names.includes(ref.view)) {
+      return `\u300C${ref.base}\u300D\u306B\u30D3\u30E5\u30FC\u300C${ref.view}\u300D\u304C\u3042\u308A\u307E\u305B\u3093\uFF08\u3042\u308B\u30D3\u30E5\u30FC: ${names.join("\u3001") || "\u306A\u3057"}\uFF09`;
+    }
+  } catch {
+    return `Base\u300C${ref.base}\u300D\u3092\u8AAD\u3081\u307E\u305B\u3093\u3067\u3057\u305F`;
+  }
+  return null;
+}
+function renderHomeBlock(app, repo, el, ctx, source = "") {
+  const options = parseHomeOptions(source);
+  const bar = el.createDiv({ cls: "vh-add-bar" });
+  const add = (label, run) => bar.createEl("button", { text: label, cls: "vh-btn" }).addEventListener("click", run);
+  add("\uFF0B \u4E88\u5B9A", () => openAddScheduleModal(app, repo));
+  add("\uFF0B \u30BF\u30B9\u30AF", () => openAddTaskModal(app, repo));
+  add("\uFF0B \u30CE\u30FC\u30C8", () => openAddNoteModal(app, repo));
+  add("\uFF0B \u30D7\u30ED\u30B8\u30A7\u30AF\u30C8", () => openAddProjectModal(app, repo));
+  const cols = el.createDiv({ cls: "vh-cols" });
+  const left = cols.createDiv({ cls: "vh-col vh-col-left" });
+  const right = cols.createDiv({ cls: "vh-col vh-col-right" });
+  renderCalendarBlock(app, repo, left, ctx);
+  const child = new import_obsidian7.MarkdownRenderChild(right);
+  ctx.addChild(child);
+  for (const ref of [...options.tasks, ...options.projects]) {
+    const slot = right.createDiv({ cls: "vh-embed" });
+    if (ref.base === NOTE_TASKS_BASE) {
+      renderNoteTasks(app, repo, slot, ctx, child);
+      continue;
+    }
+    void (async () => {
+      const problem = await checkRef(app, ref, ctx.sourcePath);
+      if (problem) {
+        slot.createDiv({ cls: "vh-error", text: problem });
+        return;
+      }
+      const md = `## ${ref.view}
+![[${ref.base}.base#${ref.view}]]
+`;
+      await import_obsidian7.MarkdownRenderer.render(app, md, slot, ctx.sourcePath, child);
+    })();
+  }
+}
+
+// src/vault/repository.ts
+var import_obsidian8 = require("obsidian");
+
+// src/domain/archive.ts
+var inFolder = (path, folder) => path.startsWith(`${folder}/`);
+function archiveTarget(path, done, doneDate, today) {
+  if (!inFolder(path, FOLDERS.tasks)) return null;
+  const archived = inFolder(path, FOLDERS.archives);
+  if (done && !archived) {
+    const year = (doneDate ?? today).slice(0, 4);
+    return `${FOLDERS.archives}/${year}`;
+  }
+  if (!done && archived) return FOLDERS.tasks;
+  return null;
+}
+function projectArchiveTarget(homePath, status, end, today) {
+  const project = projectOf(homePath);
+  if (!project || !homePath.endsWith("/HOME.md")) return null;
+  if (status === "done" && !project.archived) {
+    return `${FOLDERS.projectArchives}/${(end ?? today).slice(0, 4)}/${project.name}`;
+  }
+  if (status === "active" && project.archived) return `${FOLDERS.projects}/${project.name}`;
+  return null;
+}
+
+// src/domain/naming.ts
+function sanitizeFileName(s) {
+  const cleaned = s.replace(/[\\/:*?"<>|#^[\]]/g, "-").trim().replace(/\.+$/, "").trim();
+  return cleaned || "\u7121\u984C";
+}
+function scheduleFileName(date, start, title) {
+  const time = start ? `_${start.replace(":", "")}` : "";
+  return `${date}${time}_${sanitizeFileName(title)}.md`;
+}
+function taskFileName(title, added) {
+  const [y, m, d] = added.split("-");
+  return `${sanitizeFileName(title)}_add${y.slice(2)}${m}${d}.md`;
+}
+function noteFileName(created, title) {
+  return `${created} ${sanitizeFileName(title)}.md`;
+}
+function uniqueName(fileName, exists) {
+  if (!exists(fileName)) return fileName;
+  const dot = fileName.lastIndexOf(".");
+  const stem = dot > 0 ? fileName.slice(0, dot) : fileName;
+  const ext = dot > 0 ? fileName.slice(dot) : "";
+  for (let n = 2; ; n++) {
+    const candidate = `${stem}_${n}${ext}`;
+    if (!exists(candidate)) return candidate;
+  }
+}
+
+// src/domain/notetasks.ts
+var TASK_LINE = /^\s*(?:[-*+]|\d+[.)])\s+\[(.)\]\s+(.*)$/;
+var DUE = /📅\s*(\d{4}-\d{2}-\d{2})/;
+function parseTaskLine(line) {
+  const m = TASK_LINE.exec(line);
+  if (!m) return null;
+  const mark = m[1];
+  if (mark !== " " && mark !== "x" && mark !== "X") return null;
+  let text = m[2];
+  let due;
+  const d = DUE.exec(text);
+  if (d && parseYMD(d[1])) {
+    due = d[1];
+    text = text.replace(DUE, " ");
+  }
+  const title = text.replace(/\s+/g, " ").trim();
+  if (!title) return null;
+  return { done: mark !== " ", title, due };
+}
+function setLineDone(line, done) {
+  return line.replace(/^(\s*(?:[-*+]|\d+[.)])\s+\[)(.)(\])/, `$1${done ? "x" : " "}$3`);
+}
+function sortNoteTasks(rows) {
+  return rows.filter((r) => !r.done).sort((a, b) => {
+    if (a.due !== b.due) {
+      if (a.due === void 0) return 1;
+      if (b.due === void 0) return -1;
+      return a.due < b.due ? -1 : 1;
+    }
+    return a.filePath === b.filePath ? a.line - b.line : a.filePath < b.filePath ? -1 : 1;
+  });
+}
+
+// src/domain/template.ts
+function renderTemplate(src, vars) {
+  return src.replace(
+    /\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g,
+    (whole, key) => Object.prototype.hasOwnProperty.call(vars, key) ? vars[key] : whole
+  );
+}
+
+// src/vault/repository.ts
+var PROJECT_HOME_BODY = [
+  "```vault-add",
+  "```",
+  "",
+  "## \u4E88\u5B9A",
+  "![[project-schedule.base]]",
+  "",
+  "## \u30BF\u30B9\u30AF",
+  "![[project-tasks.base]]",
+  "",
+  "## \u30CE\u30FC\u30C8",
+  "![[project-notes.base]]",
+  ""
+].join("\n");
+var DAILY_BODY = ["```vault-day", "```", "", "## \u30E1\u30E2", "", ""].join("\n");
+var DEFAULT_BODY = {
+  daily: DAILY_BODY,
+  project: PROJECT_HOME_BODY,
+  task: "",
+  schedule: "",
+  note: ""
+};
+var DEFAULT_PROJECT_IMG = "999-System/Attachments/PJ_Logo/none.png";
+var Repository = class {
+  constructor(app) {
+    this.app = app;
+    this.syncing = /* @__PURE__ */ new Set();
+  }
+  loadItems() {
+    const prefix = `${FOLDERS.items}/`;
+    const items = [];
+    for (const f of this.app.vault.getMarkdownFiles()) {
+      if (!f.path.startsWith(prefix)) continue;
+      const fm = this.app.metadataCache.getFileCache(f)?.frontmatter;
+      if (!fm) continue;
+      const item = parseItem(f.path, fm);
+      if (item) items.push(item);
+    }
+    return items;
+  }
+  /** status が done でないプロジェクト。 */
+  listProjects() {
+    const re = new RegExp(`^${FOLDERS.projects}/([^/]+)/HOME\\.md$`);
+    const out = [];
+    for (const f of this.app.vault.getMarkdownFiles()) {
+      const m = re.exec(f.path);
+      if (!m) continue;
+      const status = this.app.metadataCache.getFileCache(f)?.frontmatter?.status;
+      if (status === "done") continue;
+      out.push({ name: m[1], path: f.path });
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+  }
+  async createSchedule(i) {
+    const content = await this.templateContent("schedule", {
+      title: i.title,
+      project: i.project,
+      date: i.date,
+      start: i.start ?? "",
+      end: i.end ?? ""
+    });
+    const file = await this.createUnique(
+      scheduleFolder(i.date),
+      scheduleFileName(i.date, i.start, i.title),
+      content
+    );
+    await this.setRequiredProps("schedule", file, (fm) => {
+      fm.kind = "schedule";
+      fm.title = i.title;
+      fm.project = i.project;
+      fm.date = i.date;
+      if (i.start) fm.start = i.start;
+      if (i.end) fm.end = i.end;
+    });
+    return file;
+  }
+  async createTask(i) {
+    const content = await this.templateContent("task", {
+      title: i.title,
+      project: i.project,
+      due: i.due ?? ""
+    });
+    const file = await this.createUnique(
+      FOLDERS.tasks,
+      taskFileName(i.title, toYMD(/* @__PURE__ */ new Date())),
+      content
+    );
+    await this.setRequiredProps("task", file, (fm) => {
+      fm.kind = "task";
+      fm.title = i.title;
+      fm.project = i.project;
+      if (i.due) fm.due = i.due;
+      fm.done = false;
+    });
+    return file;
+  }
+  async createNote(i) {
+    const created = toYMD(/* @__PURE__ */ new Date());
+    const folder = i.project ? `${this.findProjectFolder(i.project)}/Notes` : FOLDERS.inbox;
+    const content = await this.templateContent("note", {
+      title: i.title,
+      project: i.project,
+      date: created
+    });
+    const file = await this.createUnique(folder, noteFileName(created, i.title), content);
+    await this.setRequiredProps("note", file, (fm) => {
+      if (i.project) fm.project = i.project;
+      fm.created = created;
+    });
+    return file;
+  }
+  async createProject(i) {
+    const name = sanitizeFileName(i.name);
+    const base = `${FOLDERS.projects}/${name}`;
+    await this.ensureFolder(`${base}/Notes`);
+    const content = await this.templateContent("project", {
+      title: name,
+      name,
+      summary: i.summary
+    });
+    const file = await this.createUnique(base, "HOME.md", content);
+    await this.setRequiredProps("project", file, (fm) => {
+      fm.name = name;
+      fm.status = "active";
+      fm.start = toYMD(/* @__PURE__ */ new Date());
+      fm.summary = i.summary;
+      if (fm.img === void 0) fm.img = DEFAULT_PROJECT_IMG;
+    });
+    return file;
+  }
+  /** プロジェクトの HOME の status。プロジェクトの HOME でなければ undefined。 */
+  getProjectStatus(path) {
+    if (!projectOf(path) || !path.endsWith("/HOME.md")) return void 0;
+    const f = this.app.vault.getAbstractFileByPath(path);
+    if (!(f instanceof import_obsidian8.TFile)) return void 0;
+    const status = this.app.metadataCache.getFileCache(f)?.frontmatter?.status;
+    return status === "done" ? "done" : "active";
+  }
+  /** 完了: status=done と end=今日。再開: status=active と end を消す。 */
+  async setProjectStatus(path, status) {
+    const f = this.app.vault.getAbstractFileByPath(path);
+    if (!(f instanceof import_obsidian8.TFile)) return;
+    await this.app.fileManager.processFrontMatter(f, (fm) => {
+      fm.status = status;
+      if (status === "done") fm.end = toYMD(/* @__PURE__ */ new Date());
+      else delete fm.end;
+    });
+  }
+  async openOrCreateDaily(date) {
+    const [y, m] = date.split("-");
+    const folder = `${FOLDERS.daily}/${y}/${m}`;
+    const path = (0, import_obsidian8.normalizePath)(`${folder}/${date}.md`);
+    const existing = this.app.vault.getAbstractFileByPath(path);
+    if (existing instanceof import_obsidian8.TFile) return existing;
+    await this.ensureFolder(folder);
+    const content = await this.templateContent("daily", { title: date, date });
+    const file = await this.app.vault.create(path, content);
+    await this.setRequiredProps("daily", file, (fm) => {
+      fm.date = date;
+    });
+    return file;
+  }
+  async setTaskDone(file, done) {
+    await this.app.fileManager.processFrontMatter(file, (fm) => {
+      fm.done = done;
+      if (done) fm.doneDate = toYMD(/* @__PURE__ */ new Date());
+      else delete fm.doneDate;
+    });
+  }
+  /**
+   * タスクの done に合わせて、Tasks と Tasks/_Archives/<年> の間で移す。
+   * Bases 側でチェックされた場合にも効くよう、doneDate がなければ補う。
+   */
+  async syncArchive(file) {
+    if (this.syncing.has(file.path)) return;
+    const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
+    if (!fm || fm.kind !== "task") return;
+    this.syncing.add(file.path);
+    try {
+      const done = fm.done === true;
+      const today = toYMD(/* @__PURE__ */ new Date());
+      let doneDate = typeof fm.doneDate === "string" && parseYMD(fm.doneDate) ? fm.doneDate : void 0;
+      if (done && !doneDate) {
+        await this.app.fileManager.processFrontMatter(file, (f) => {
+          f.doneDate = today;
+        });
+        doneDate = today;
+      }
+      const target = archiveTarget(file.path, done, doneDate, today);
+      if (!target) return;
+      await this.ensureFolder(target);
+      const name = uniqueName(
+        file.name,
+        (n) => this.app.vault.getAbstractFileByPath((0, import_obsidian8.normalizePath)(`${target}/${n}`)) !== null
+      );
+      await this.app.fileManager.renameFile(file, (0, import_obsidian8.normalizePath)(`${target}/${name}`));
+    } finally {
+      this.syncing.delete(file.path);
+    }
+  }
+  /** プロジェクトの実際のフォルダ(進行中でもアーカイブ済みでも)。なければ進行中の場所。 */
+  findProjectFolder(name) {
+    const safe = sanitizeFileName(name);
+    for (const f of this.app.vault.getMarkdownFiles()) {
+      const p = projectOf(f.path);
+      if (p && p.name === safe && f.path.endsWith("/HOME.md")) {
+        return f.path.slice(0, -"/HOME.md".length);
+      }
+    }
+    return `${FOLDERS.projects}/${safe}`;
+  }
+  /**
+   * プロジェクトの status に合わせて、フォルダごと 200-Projects と
+   * 200-Projects/_Archives/<終了年> の間で移す。手で status を変えた場合にも効く。
+   */
+  async syncProjectArchive(file) {
+    if (!file.path.endsWith("/HOME.md") || !projectOf(file.path)) return;
+    if (this.syncing.has(file.path)) return;
+    const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
+    if (!fm || fm.status !== "active" && fm.status !== "done") return;
+    this.syncing.add(file.path);
+    try {
+      const status = fm.status;
+      const today = toYMD(/* @__PURE__ */ new Date());
+      let end = typeof fm.end === "string" && parseYMD(fm.end) ? fm.end : void 0;
+      if (status === "done" && !end) {
+        await this.app.fileManager.processFrontMatter(file, (f) => {
+          f.end = today;
+        });
+        end = today;
+      }
+      const target = projectArchiveTarget(file.path, status, end, today);
+      if (!target) return;
+      if (this.app.vault.getAbstractFileByPath((0, import_obsidian8.normalizePath)(target))) {
+        new import_obsidian8.Notice(`\u79FB\u52D5\u5148\u306B\u540C\u3058\u540D\u524D\u306E\u30D5\u30A9\u30EB\u30C0\u304C\u3042\u308A\u307E\u3059: ${target}`);
+        return;
+      }
+      const folder = file.parent;
+      if (!folder) return;
+      await this.ensureFolder(target.split("/").slice(0, -1).join("/"));
+      await this.app.fileManager.renameFile(folder, (0, import_obsidian8.normalizePath)(target));
+    } finally {
+      this.syncing.delete(file.path);
+    }
+  }
+  /** 起動時に、すべてのタスクとプロジェクトを整える。 */
+  async syncAllArchives() {
+    for (const f of this.app.vault.getMarkdownFiles()) {
+      if (f.path.startsWith(`${FOLDERS.tasks}/`)) await this.syncArchive(f);
+      else await this.syncProjectArchive(f);
+    }
+  }
+  /**
+   * ノート(デイリー・プロジェクト・ノート・予定とタスクのファイル)の中の未完了チェックボックスを集める。
+   * 設計メモ(400-Notes/Vault-Design)と、完了したタスクの置き場(Tasks/_Archives)は対象外。
+   */
+  async loadNoteTasks() {
+    const roots = [FOLDERS.daily, FOLDERS.projects, FOLDERS.items, "400-Notes"].map((r) => `${r}/`);
+    const skips = ["400-Notes/Vault-Design/", `${FOLDERS.archives}/`];
+    const rows = [];
+    for (const f of this.app.vault.getMarkdownFiles()) {
+      if (!roots.some((r) => f.path.startsWith(r)) || skips.some((k) => f.path.startsWith(k))) continue;
+      const items = (this.app.metadataCache.getFileCache(f)?.listItems ?? []).filter(
+        (li) => li.task !== void 0
+      );
+      if (items.length === 0) continue;
+      const lines = (await this.app.vault.cachedRead(f)).split(/\r?\n/);
+      for (const li of items) {
+        const line = li.position.start.line;
+        const parsed = parseTaskLine(lines[line] ?? "");
+        if (parsed) rows.push({ ...parsed, filePath: f.path, line });
+      }
+    }
+    return sortNoteTasks(rows);
+  }
+  /** ノートの該当行のチェックを書き換える。行がずれていたら、題で探し直す。 */
+  async setNoteTaskDone(row, done) {
+    const f = this.app.vault.getAbstractFileByPath(row.filePath);
+    if (!(f instanceof import_obsidian8.TFile)) return;
+    let ok = false;
+    await this.app.vault.process(f, (data) => {
+      const eol = data.includes("\r\n") ? "\r\n" : "\n";
+      const lines = data.split(/\r?\n/);
+      const matches = (i) => {
+        const p = parseTaskLine(lines[i] ?? "");
+        return !!p && !p.done && p.title === row.title && p.due === row.due;
+      };
+      let at = matches(row.line) ? row.line : lines.findIndex((_, i) => matches(i));
+      if (at < 0) return data;
+      lines[at] = setLineDone(lines[at], done);
+      ok = true;
+      return lines.join(eol);
+    });
+    if (!ok) new import_obsidian8.Notice("\u30CE\u30FC\u30C8\u306E\u884C\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3002\u30CE\u30FC\u30C8\u304C\u66F8\u304D\u63DB\u308F\u3063\u305F\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059");
+  }
+  /**
+   * テンプレート(999-System/Templates)を読み、`{{key}}` を置き換えた本文を返す。
+   * ファイルがなければ既定の本文。
+   */
+  async templateContent(kind, vars) {
+    const path = (0, import_obsidian8.normalizePath)(`${FOLDERS.templates}/${TEMPLATE_FILES[kind]}`);
+    const f = this.app.vault.getAbstractFileByPath(path);
+    const src = f instanceof import_obsidian8.TFile ? await this.app.vault.cachedRead(f) : DEFAULT_BODY[kind];
+    return renderTemplate(src, { today: toYMD(/* @__PURE__ */ new Date()), ...vars });
+  }
+  /**
+   * 検索に必要なプロパティを必ず付ける。テンプレートのプロパティが壊れていて
+   * 読めなければ、既定の本文に戻して付け直す。
+   */
+  async setRequiredProps(kind, file, apply) {
+    try {
+      await this.app.fileManager.processFrontMatter(file, apply);
+    } catch {
+      new import_obsidian8.Notice(`\u30C6\u30F3\u30D7\u30EC\u30FC\u30C8 ${TEMPLATE_FILES[kind]} \u306E\u30D7\u30ED\u30D1\u30C6\u30A3\u3092\u8AAD\u3081\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u65E2\u5B9A\u306E\u672C\u6587\u3067\u4F5C\u308A\u307E\u3059`);
+      await this.app.vault.modify(file, DEFAULT_BODY[kind]);
+      await this.app.fileManager.processFrontMatter(file, apply);
+    }
+  }
+  /** 足りないテンプレートを、既定の内容で書き出す(あるものは触らない)。 */
+  async ensureTemplates() {
+    await this.ensureFolder(FOLDERS.templates);
+    for (const kind of Object.keys(TEMPLATE_FILES)) {
+      const path = (0, import_obsidian8.normalizePath)(`${FOLDERS.templates}/${TEMPLATE_FILES[kind]}`);
+      if (!this.app.vault.getAbstractFileByPath(path)) {
+        await this.app.vault.create(path, DEFAULT_BODY[kind]);
+      }
+    }
+  }
+  /** そのデイリーがすでにあれば返す(作らない)。 */
+  findDaily(date) {
+    const [y, m] = date.split("-");
+    const f = this.app.vault.getAbstractFileByPath(
+      (0, import_obsidian8.normalizePath)(`${FOLDERS.daily}/${y}/${m}/${date}.md`)
+    );
+    return f instanceof import_obsidian8.TFile ? f : null;
+  }
+  async createUnique(folder, fileName, body) {
+    await this.ensureFolder(folder);
+    const name = uniqueName(
+      fileName,
+      (n) => this.app.vault.getAbstractFileByPath((0, import_obsidian8.normalizePath)(`${folder}/${n}`)) !== null
+    );
+    return this.app.vault.create((0, import_obsidian8.normalizePath)(`${folder}/${name}`), body);
+  }
+  async ensureFolder(path) {
+    const parts = (0, import_obsidian8.normalizePath)(path).split("/");
+    let current = "";
+    for (const p of parts) {
+      current = current ? `${current}/${p}` : p;
+      if (!this.app.vault.getAbstractFileByPath(current)) {
+        await this.app.vault.createFolder(current);
+      }
+    }
+  }
+};
+
+// src/main.ts
+var VaultHomePlugin = class extends import_obsidian9.Plugin {
+  async onload() {
+    this.repo = new Repository(this.app);
+    this.addCommand({
+      id: "add-schedule",
+      name: "\u4E88\u5B9A\u3092\u8FFD\u52A0",
+      callback: () => openAddScheduleModal(this.app, this.repo)
+    });
+    this.addCommand({
+      id: "add-task",
+      name: "\u30BF\u30B9\u30AF\u3092\u8FFD\u52A0",
+      callback: () => openAddTaskModal(this.app, this.repo)
+    });
+    this.addCommand({
+      id: "add-note",
+      name: "\u30CE\u30FC\u30C8\u3092\u8FFD\u52A0",
+      callback: () => openAddNoteModal(this.app, this.repo)
+    });
+    this.addCommand({
+      id: "add-project",
+      name: "\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u3092\u8FFD\u52A0",
+      callback: () => openAddProjectModal(this.app, this.repo)
+    });
+    this.addCommand({
+      id: "open-today-daily",
+      name: "\u4ECA\u65E5\u306E\u30C7\u30A4\u30EA\u30FC\u3092\u958B\u304F\uFF08\u306A\u3051\u308C\u3070\u4F5C\u308B\uFF09",
+      callback: async () => {
+        const file = await this.repo.openOrCreateDaily(toYMD(/* @__PURE__ */ new Date()));
+        await this.app.workspace.getLeaf(false).openFile(file);
+      }
+    });
+    this.registerEvent(
+      this.app.metadataCache.on("changed", (file) => {
+        void this.repo.syncArchive(file);
+        void this.repo.syncProjectArchive(file);
+      })
+    );
+    this.app.workspace.onLayoutReady(() => {
+      void this.repo.ensureTemplates();
+      void this.repo.syncAllArchives();
+    });
+    this.registerMarkdownCodeBlockProcessor(
+      "vault-add",
+      (_src, el, ctx) => renderAddBlock(this.app, this.repo, el, ctx)
+    );
+    this.registerMarkdownCodeBlockProcessor(
+      "vault-home",
+      (src, el, ctx) => renderHomeBlock(this.app, this.repo, el, ctx, src)
+    );
+    this.registerMarkdownCodeBlockProcessor(
+      "vault-calendar",
+      (_src, el, ctx) => renderCalendarBlock(this.app, this.repo, el, ctx)
+    );
+    this.registerMarkdownCodeBlockProcessor(
+      "vault-day",
+      (_src, el, ctx) => renderDayBlock(this.app, this.repo, el, ctx)
+    );
+  }
+};
