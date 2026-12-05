@@ -286,18 +286,38 @@ npm run deploy -- "D:/Documents/vault-design"     # Vaultに配置
 
 配置したあと、Obsidianで `Ctrl+R`（再読み込み）をする。有効化は、設定の「コミュニティプラグイン」で `vault-home` をオンにする。
 
-## 9.5 ほかの環境で使う（Gitで共有）
+## 9.5 ほかの環境で使う
 
-Gitで共有するのは、自作プラグイン（`.obsidian/plugins/vault-home/` の `main.js` など）、見た目（`.obsidian/snippets/`）、`999-System/` のBase・テンプレート、このマニュアルだけ。Obsidianの設定（`app.json`、`core-plugins.json`、`community-plugins.json`、`hotkeys.json`、`appearance.json`）や、プラグインの保存データ（`data.json`）は共有しない。環境ごとに違うため。
+リポジトリ: `https://github.com/shali-note/vault-design`（Public）
 
-最初に環境を作るときは、手元で次をする。
+共有されるのは、自作プラグイン（`.obsidian/plugins/vault-home/` の `main.js` など）、見た目（`.obsidian/snippets/`）、`999-System/` のBase・テンプレート・スクリプト、このマニュアルだけ。Obsidianの設定（`app.json`、`core-plugins.json`、`community-plugins.json`、`hotkeys.json`、`appearance.json`）や、プラグインの保存データ（`data.json`）、個人ノートは共有しない。環境ごとに違うため。
+
+### パターンA: Git がある環境（連携）
+
+- 初回: Vault にしたい場所で `git clone https://github.com/shali-note/vault-design.git`
+- 更新を取り込む: `git pull`
+- こちらの変更を送る: `git add -A` → `git commit -m "メッセージ"` → `git push`
+- `.gitignore` はGit管理外のローカルファイル。新しい環境では自分で作る（個人ノートと、共有しない設定を除外する）。
+- 自作プラグインを増やしたら、`.gitignore` に `!.obsidian/plugins/<名前>/` を足す。足さないと共有されない。
+- 注意: 共有をやめたファイルを `git rm --cached` で外すと、pull した環境で手元のファイルが消える。先にバックアップする。
+
+### パターンB: Git がない環境（ダウンロードして置き換え）
+
+1. GitHub のリポジトリで「Code」→「Download ZIP」。
+2. 展開して、中身を Vault のフォルダへ上書きコピーする。
+3. Obsidian を再読み込み（`Ctrl+R`）。
+
+- zip にないファイル（個人ノート、`data.json`、その環境の設定）は消えない。
+- 同じ名前のファイル（テンプレート、`paper.css` など）は上書きされる。手を加えているなら、先に控えを取る。
+- 作者側で消したり名前を変えたファイルは、その環境に古いまま残る。必要なら手で消す。
+- 更新のたびに、ダウンロード→上書きを繰り返す。
+
+### 初回だけ（どちらのパターンでも）
 
 1. 設定の「コミュニティプラグイン」で、制限モードをオフにして `vault-home` をオンにする。
-2. 設定の「外観」→「CSSスニペット」で `paper` をオンにする。
+2. 設定の「外観」→「CSSスニペット」で `paper` と `explorer-colors` をオンにする。スニペットを増やしたときも、ここでオンにする。
 3. 必要なら、ホットキーに `Vault Home: 〇〇を追加` を割り当てる。
 4. Templater を使うなら、設定の「User script folder」に `999-System/Scripts` を指定する（コールアウト選択の `callout.js` が使える）。
-
-自作プラグインを増やしたら、`.gitignore` に `!.obsidian/plugins/<名前>/` を足して共有対象にする（足さないと共有されない）。
 
 ## 10. 困ったとき
 
