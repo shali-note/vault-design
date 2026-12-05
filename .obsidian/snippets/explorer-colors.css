@@ -1,0 +1,33 @@
+/* ファイルエクスプローラの色分け（最上位フォルダごと・フォルダ名で固定）
+   フォルダを足したら、下の一覧に1行足す。サブフォルダ・ファイルは親の色を引き継ぐ。 */
+
+/* 色の割り当て（紙の配色に合わせたくすんだ色） */
+.nav-folder:has(> .nav-folder-title[data-path="000-HOME"])               { --nav-color: rgb(181, 72, 47); }  /* 赤茶 */
+.nav-folder:has(> .nav-folder-title[data-path="100-Daily"])              { --nav-color: rgb(74, 120, 168); } /* 青 */
+.nav-folder:has(> .nav-folder-title[data-path="200-Projects"])           { --nav-color: rgb(92, 128, 96); }  /* 緑 */
+.nav-folder:has(> .nav-folder-title[data-path="300-Schedule and Tasks"]) { --nav-color: rgb(196, 140, 52); } /* 黄土 */
+.nav-folder:has(> .nav-folder-title[data-path="400-Notes"])              { --nav-color: rgb(124, 92, 150); } /* 紫 */
+.nav-folder:has(> .nav-folder-title[data-path="999-System"])             { --nav-color: rgb(138, 134, 124); }/* 灰 */
+
+/* フォルダ名とアイコンに色、中身を左の細い線でまとめる */
+.nav-files-container .nav-folder[style*="--nav-color"],
+.nav-files-container .nav-folder {
+  --nav-line: var(--nav-color, transparent);
+}
+.nav-folder > .nav-folder-title {
+  color: var(--nav-color, var(--nav-item-color));
+  --icon-color: var(--nav-color, var(--icon-color));
+}
+.nav-folder > .nav-folder-title .nav-folder-collapse-indicator,
+.nav-folder > .nav-folder-title .collapse-icon { color: var(--nav-color, inherit); }
+
+.nav-folder-children {
+  border-left: 2px solid color-mix(in srgb, var(--nav-line, transparent) 55%, transparent);
+}
+.nav-file > .nav-file-title { --icon-color: var(--nav-color, var(--icon-color)); }
+
+/* 最上位のフォルダ名は少し強く */
+.nav-files-container > div > .nav-folder > .nav-folder-title {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
