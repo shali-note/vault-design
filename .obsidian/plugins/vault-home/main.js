@@ -576,7 +576,29 @@ function parseHomeOptions(source) {
 
 // src/ui/note-tasks-block.ts
 var import_obsidian6 = require("obsidian");
-function renderNoteTasks(app, repo, el, ctx, parent) {
+
+// src/domain/column-widths.ts
+var DEFAULT_WIDTHS = [55, 30, 15];
+var MIN_WIDTH = 8;
+function resizeColumns(widths, i, delta) {
+  const out = [...widths];
+  const total = out[i] + out[i + 1];
+  const left = Math.min(Math.max(out[i] + delta, MIN_WIDTH), total - MIN_WIDTH);
+  out[i] = left;
+  out[i + 1] = total - left;
+  return out;
+}
+function normalizeWidths(saved, count) {
+  if (!Array.isArray(saved) || saved.length !== count || !saved.every((n) => typeof n === "number" && Number.isFinite(n) && n > 0)) {
+    return [...DEFAULT_WIDTHS];
+  }
+  const sum = saved.reduce((a, b) => a + b, 0);
+  return sum === 100 ? [...saved] : saved.map((n) => n / sum * 100);
+}
+
+// src/ui/note-tasks-block.ts
+var HEADERS = ["\u30BF\u30B9\u30AF\u540D", "\u30D5\u30A1\u30A4\u30EB", "\u671F\u9650"];
+function renderNoteTasks(app, repo, el, ctx, parent, store) {
   const heading = el.createDiv();
   void import_obsidian6.MarkdownRenderer.render(app, `## ${NOTE_TASKS.view}`, heading, ctx.sourcePath, parent);
   const body = el.createDiv({ cls: "vh-ntasks" });
@@ -589,8 +611,35 @@ function renderNoteTasks(app, repo, el, ctx, parent) {
       return;
     }
     const table = body.createEl("table", { cls: "vh-ntable" });
+    let widths = normalizeWidths(store?.get(), HEADERS.length);
+    const colgroup = table.createEl("colgroup");
+    const cols = HEADERS.map(() => colgroup.createEl("col"));
+    const applyWidths = () => cols.forEach((c, i) => c.style.width = `${widths[i]}%`);
+    applyWidths();
     const head = table.createTHead().createEl("tr");
-    for (const h of ["\u30BF\u30B9\u30AF\u540D", "\u30D5\u30A1\u30A4\u30EB", "\u671F\u9650"]) head.createEl("th", { text: h });
+    HEADERS.forEach((h, i) => {
+      const th = head.createEl("th", { text: h });
+      if (i === HEADERS.length - 1) return;
+      const grip = th.createSpan({ cls: "vh-grip" });
+      grip.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        grip.setPointerCapture(e.pointerId);
+        const startX = e.clientX;
+        const startWidths = widths;
+        const tableWidth = table.getBoundingClientRect().width;
+        const move = (ev) => {
+          widths = resizeColumns(startWidths, i, (ev.clientX - startX) / tableWidth * 100);
+          applyWidths();
+        };
+        const up = () => {
+          grip.removeEventListener("pointermove", move);
+          grip.removeEventListener("pointerup", up);
+          store?.set(widths);
+        };
+        grip.addEventListener("pointermove", move);
+        grip.addEventListener("pointerup", up);
+      });
+    });
     const tbody = table.createTBody();
     for (const r of rows) {
       const tr = tbody.createEl("tr");
@@ -634,7 +683,7 @@ async function checkRef(app, ref, sourcePath) {
   }
   return null;
 }
-function renderHomeBlock(app, repo, el, ctx, source = "") {
+function renderHomeBlock(app, repo, el, ctx, source = "", widths) {
   const options = parseHomeOptions(source);
   const bar = el.createDiv({ cls: "vh-add-bar" });
   const add = (label, run) => bar.createEl("button", { text: label, cls: "vh-btn" }).addEventListener("click", run);
@@ -651,7 +700,7 @@ function renderHomeBlock(app, repo, el, ctx, source = "") {
   for (const ref of [...options.tasks, ...options.projects]) {
     const slot = right.createDiv({ cls: "vh-embed" });
     if (ref.base === NOTE_TASKS_BASE) {
-      renderNoteTasks(app, repo, slot, ctx, child);
+      renderNoteTasks(app, repo, slot, ctx, child, widths);
       continue;
     }
     void (async () => {
@@ -1126,8 +1175,20 @@ var Repository = class {
 
 // src/main.ts
 var VaultHomePlugin = class extends import_obsidian9.Plugin {
+  constructor() {
+    super(...arguments);
+    this.settings = {};
+  }
   async onload() {
+    this.settings = await this.loadData() ?? {};
     this.repo = new Repository(this.app);
+    const widths = {
+      get: () => this.settings.noteTaskWidths,
+      set: (w) => {
+        this.settings.noteTaskWidths = w;
+        void this.saveData(this.settings);
+      }
+    };
     this.addCommand({
       id: "add-schedule",
       name: "\u4E88\u5B9A\u3092\u8FFD\u52A0",
@@ -1172,7 +1233,7 @@ var VaultHomePlugin = class extends import_obsidian9.Plugin {
     );
     this.registerMarkdownCodeBlockProcessor(
       "vault-home",
-      (src, el, ctx) => renderHomeBlock(this.app, this.repo, el, ctx, src)
+      (src, el, ctx) => renderHomeBlock(this.app, this.repo, el, ctx, src, widths)
     );
     this.registerMarkdownCodeBlockProcessor(
       "vault-calendar",

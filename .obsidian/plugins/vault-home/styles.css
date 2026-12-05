@@ -26,3 +26,17 @@
 .vh-ntable th, .vh-ntable td { text-align: left; padding: 0.35em 0.6em; vertical-align: middle; }
 .vh-ntable-due { white-space: nowrap; }
 .vh-ntable-title .vh-check { margin-right: 0.5em; vertical-align: middle; }
+
+.vh-ntable { table-layout: fixed; width: 100%; }
+.vh-ntable th { position: relative; }
+.vh-ntable td { overflow-wrap: anywhere; }
+.vh-grip {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 7px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+}
+.vh-grip:hover { background: var(--background-modifier-border-hover); }
