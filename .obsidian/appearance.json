@@ -2,5 +2,6 @@
   "enabledCssSnippets": [
     "paper"
   ],
-  "showRibbon": true
+  "showRibbon": true,
+  "cssTheme": ""
 }

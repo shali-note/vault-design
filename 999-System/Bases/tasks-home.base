@@ -3,10 +3,12 @@ filters:
     - file.inFolder("300-Schedule and Tasks")
     - kind == "task"
     - done != true
+formulas:
+  title_link: link(file.path, if(title, title, file.name))
 properties:
   note.done:
     displayName: 完了
-  note.title:
+  formula.title_link:
     displayName: タスク
   note.project:
     displayName: プロジェクト
@@ -20,14 +22,14 @@ views:
         - if(due, date(due) < today(), false)
     order:
       - done
-      - title
+      - formula.title_link
       - project
       - due
     sort:
       - property: due
         direction: ASC
     columnSize:
-      note.title: 142
+      formula.title_link: 142
   - type: table
     name: 今日
     filters:
@@ -35,11 +37,11 @@ views:
         - if(due, date(due) == today(), false)
     order:
       - done
-      - title
+      - formula.title_link
       - project
       - due
     columnSize:
-      note.title: 151
+      formula.title_link: 151
   - type: table
     name: これから
     filters:
@@ -47,14 +49,14 @@ views:
         - if(due, date(due) > today(), false)
     order:
       - done
-      - title
+      - formula.title_link
       - project
       - due
     sort:
       - property: due
         direction: ASC
     columnSize:
-      note.title: 164
+      formula.title_link: 164
   - type: table
     name: 期限なし
     filters:
@@ -62,7 +64,7 @@ views:
         - "!due"
     order:
       - done
-      - title
+      - formula.title_link
       - project
     columnSize:
-      note.title: 178
+      formula.title_link: 178

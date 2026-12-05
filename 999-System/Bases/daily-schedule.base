@@ -3,12 +3,14 @@ filters:
     - file.inFolder("300-Schedule and Tasks")
     - kind == "schedule"
     - if(date, date(date) == date(this.file.basename), false)
+formulas:
+  title_link: link(file.path, if(title, title, file.name))
 properties:
   note.start:
     displayName: 開始
   note.end:
     displayName: 終了
-  note.title:
+  formula.title_link:
     displayName: 予定
   note.project:
     displayName: プロジェクト
@@ -18,7 +20,7 @@ views:
     order:
       - start
       - end
-      - title
+      - formula.title_link
       - project
     sort:
       - property: start

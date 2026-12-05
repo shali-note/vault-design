@@ -160,6 +160,8 @@
   background: none;
   border: none;
   padding: 0;
+  font-family: var(--vh-mono);
+  font-size: 0.8em;
 }
 /* 引用: 淡い罫線のみ */
 .markdown-rendered blockquote {
@@ -208,6 +210,8 @@
 }
 /* コードブロック: 閲覧モードと同じ罫線の紙片 */
 .markdown-source-view.mod-cm6 .HyperMD-codeblock {
+  font-family: var(--vh-mono);
+  font-size: 0.8em;
   background: var(--vh-code-bg);
   border-left: 1px solid var(--vh-line);
   border-right: 1px solid var(--vh-line);
@@ -312,9 +316,37 @@
 .callout[data-callout="example"] {
   --callout-color: 138, 134, 124;
 }
+/* 題の行: コールアウトの色で塗り、下に点線。本文の余白は詰める */
+.callout {
+  padding: 0;
+}
 .callout-title {
   font-family: var(--vh-serif);
   letter-spacing: 0.04em;
+  color: rgb(var(--callout-color));
+  background-color: rgba(var(--callout-color), 0.14);
+  border-bottom: 1px dashed rgba(var(--callout-color), 0.7);
+  padding: 0.35em 0.8em;
+}
+.callout-title .callout-icon .svg-icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+.callout-content {
+  padding: 0.3em 0.8em;
+}
+.callout-content > :first-child {
+  margin-top: 0;
+}
+.callout-content > :last-child {
+  margin-bottom: 0;
+}
+/* 題が大きいコールアウト: > [!note|lg] 題 / > [!note|xl] 題（アイコンも題の文字に合わせて大きくなる） */
+.callout[data-callout-metadata~="lg"] .callout-title {
+  font-size: 1.3em;
+}
+.callout[data-callout-metadata~="xl"] .callout-title {
+  font-size: 1.6em;
 }
 
 /* ---- 見出しの作りこみ: 帳簿の二重線と、朱の印 ---- */
@@ -371,17 +403,20 @@
   --h6-color: var(--vh-ink-soft);
 }
 /* h2: 題のあと、罫線が右端まで伸びる（朱の四角と墨の下線はやめる） */
-.markdown-preview-view h2 {
+.markdown-preview-view h2,
+.vh-embed h2 {
   display: flex;
   align-items: center;
   gap: 0.7em;
   border-bottom: none;
   padding-bottom: 0;
 }
-.markdown-preview-view h2::before {
+.markdown-preview-view h2::before,
+.vh-embed h2::before {
   content: none;
 }
-.markdown-preview-view h2::after {
+.markdown-preview-view h2::after,
+.vh-embed h2::after {
   content: "";
   flex: 1;
   height: 1px;
@@ -448,23 +483,9 @@
   color: var(--vh-accent);
 }
 
-/* デイリーとHOME右側に埋め込んだ表まわり: 余白を詰め、h2の罫線も本文と同じに */
+/* デイリーとHOME右側に埋め込んだ表まわり（h2の見た目は上の共通ルールに含む。ここは余白だけ） */
 .vh-embed h2 {
-  display: flex;
-  align-items: center;
-  gap: 0.7em;
-  margin: 0.8em 0 0.3em;
-  padding-bottom: 0;
-  border-bottom: none;
-}
-.vh-embed h2::before {
-  content: none;
-}
-.vh-embed h2::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--vh-rule);
+  margin-block: 1.5em 0.1em !important;
 }
 .vh-embed p {
   margin: 0;

@@ -2,10 +2,12 @@ filters:
   and:
     - file.inFolder("300-Schedule and Tasks")
     - kind == "task"
+formulas:
+  title_link: link(file.path, if(title, title, file.name))
 properties:
   note.done:
     displayName: 完了
-  note.title:
+  formula.title_link:
     displayName: タスク
   note.project:
     displayName: プロジェクト
@@ -16,7 +18,7 @@ views:
     name: 全て
     order:
       - done
-      - title
+      - formula.title_link
       - project
       - due
     sort:
@@ -29,7 +31,7 @@ views:
         - done != true
     order:
       - done
-      - title
+      - formula.title_link
       - project
       - due
     sort:

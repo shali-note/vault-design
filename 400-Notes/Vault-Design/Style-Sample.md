@@ -56,6 +56,12 @@ created: 2026-12-04
 > [!tip] ヒント
 > 緑のコールアウト。
 
+> [!example|lg] example|lg
+> example|lg
+
+> [!error|xl] error|xl
+> error|xl
+
 脚注の例です[^1]。
 
 [^1]: 脚注の本文。
