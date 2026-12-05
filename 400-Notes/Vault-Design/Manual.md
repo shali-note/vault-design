@@ -286,6 +286,19 @@ npm run deploy -- "D:/Documents/vault-design"     # Vaultに配置
 
 配置したあと、Obsidianで `Ctrl+R`（再読み込み）をする。有効化は、設定の「コミュニティプラグイン」で `vault-home` をオンにする。
 
+## 9.5 ほかの環境で使う（Gitで共有）
+
+Gitで共有するのは、自作プラグイン（`.obsidian/plugins/vault-home/` の `main.js` など）、見た目（`.obsidian/snippets/`）、`999-System/` のBase・テンプレート、このマニュアルだけ。Obsidianの設定（`app.json`、`core-plugins.json`、`community-plugins.json`、`hotkeys.json`、`appearance.json`）や、プラグインの保存データ（`data.json`）は共有しない。環境ごとに違うため。
+
+最初に環境を作るときは、手元で次をする。
+
+1. 設定の「コミュニティプラグイン」で、制限モードをオフにして `vault-home` をオンにする。
+2. 設定の「外観」→「CSSスニペット」で `paper` をオンにする。
+3. 必要なら、ホットキーに `Vault Home: 〇〇を追加` を割り当てる。
+4. Templater を使うなら、設定の「User script folder」に `999-System/Scripts` を指定する（コールアウト選択の `callout.js` が使える）。
+
+自作プラグインを増やしたら、`.gitignore` に `!.obsidian/plugins/<名前>/` を足して共有対象にする（足さないと共有されない）。
+
 ## 10. 困ったとき
 
 | 症状 | 見るところ |

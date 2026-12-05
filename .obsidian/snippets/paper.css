@@ -289,13 +289,13 @@
   font-size: 0.9em;
   border-top: 1px solid var(--vh-rule);
 }
-/* コールアウト: 既定は青、注意系は朱。左に太い罫線、題は明朝 */
+/* コールアウト: 既定は青、注意系は朱。左に太い罫線、題は明朝。色は rgb(...) の完全な色で持つ（Obsidian 1.13以降の形式。標準の色とも混ざれる） */
 .callout {
-  --callout-color: 74, 120, 168;
+  --callout-color: rgb(74, 120, 168);
   border: none;
-  border-left: 3px solid rgb(var(--callout-color));
+  border-left: 3px solid var(--callout-color);
   border-radius: 0 3px 3px 0;
-  background-color: rgba(var(--callout-color), 0.07);
+  background-color: color-mix(in srgb, var(--callout-color) 7%, transparent);
 }
 .callout[data-callout="warning"],
 .callout[data-callout="caution"],
@@ -303,18 +303,18 @@
 .callout[data-callout="error"],
 .callout[data-callout="bug"],
 .callout[data-callout="failure"] {
-  --callout-color: 181, 72, 47;
+  --callout-color: rgb(181, 72, 47);
 }
 .callout[data-callout="tip"],
 .callout[data-callout="success"],
 .callout[data-callout="check"],
 .callout[data-callout="done"] {
-  --callout-color: 92, 128, 96;
+  --callout-color: rgb(92, 128, 96);
 }
 .callout[data-callout="quote"],
 .callout[data-callout="cite"],
 .callout[data-callout="example"] {
-  --callout-color: 138, 134, 124;
+  --callout-color: rgb(138, 134, 124);
 }
 /* 題の行: コールアウトの色で塗り、下に点線。本文の余白は詰める */
 .callout {
@@ -323,9 +323,9 @@
 .callout-title {
   font-family: var(--vh-serif);
   letter-spacing: 0.04em;
-  color: rgb(var(--callout-color));
-  background-color: rgba(var(--callout-color), 0.14);
-  border-bottom: 1px dashed rgba(var(--callout-color), 0.7);
+  color: var(--callout-color);
+  background-color: color-mix(in srgb, var(--callout-color) 14%, transparent);
+  border-bottom: 1px dashed color-mix(in srgb, var(--callout-color) 70%, transparent);
   padding: 0.35em 0.8em;
 }
 .callout-title .callout-icon .svg-icon {
