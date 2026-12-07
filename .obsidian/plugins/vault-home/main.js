@@ -46,7 +46,7 @@ function addMonths(year, month, delta) {
 }
 function monthGrid(year, month) {
   const first = new Date(year, month - 1, 1);
-  const offset = (first.getDay() + 6) % 7;
+  const offset = first.getDay();
   const start = new Date(year, month - 1, 1 - offset);
   const weeks = [];
   for (let w = 0; ; w++) {
@@ -447,10 +447,10 @@ function renderDayBlock(app, _repo, el, ctx) {
 }
 
 // src/ui/calendar-block.ts
-var WEEKDAYS = ["\u6708", "\u706B", "\u6C34", "\u6728", "\u91D1", "\u571F", "\u65E5"];
+var WEEKDAYS = ["\u65E5", "\u6708", "\u706B", "\u6C34", "\u6728", "\u91D1", "\u571F"];
 function dayLabel(date) {
   const d = parseYMD(date);
-  const wd = WEEKDAYS[(d.getDay() + 6) % 7];
+  const wd = WEEKDAYS[d.getDay()];
   return `${d.getMonth() + 1}\u6708${d.getDate()}\u65E5\uFF08${wd}\uFF09`;
 }
 function renderCalendarBlock(app, repo, el, ctx) {
