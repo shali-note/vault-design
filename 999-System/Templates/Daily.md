@@ -1,7 +1,13 @@
 
-> [!quote] ToDo
+> [!quote|lg]+ ToDo
 > ```vault-day
 > ```
 
-## メモ
+> [!todo|lg] ToDo
+- [ ] 記事投稿
+
+
+> [!note|lg] メモ
+
+
 
