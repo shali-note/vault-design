@@ -64,3 +64,23 @@
 .vh-mtable .vh-mcheck { width: 2.8em; padding-inline: 0; text-align: center; text-overflow: clip; }
 .vh-mtable .vh-mcheck input { margin: 0; vertical-align: middle; }
 .vh-mtable .vh-mdate { white-space: nowrap; }
+
+/* キャンセル [-]: 灰色の箱に横線。文字は薄く、取り消し線。 */
+input.task-list-item-checkbox[data-task="-"]:checked,
+li[data-task="-"] > input.task-list-item-checkbox:checked,
+li[data-task="-"] > p > input.task-list-item-checkbox:checked {
+  background-color: var(--text-faint);
+  border-color: var(--text-faint);
+}
+input.task-list-item-checkbox[data-task="-"]:checked::after,
+li[data-task="-"] > input.task-list-item-checkbox:checked::after,
+li[data-task="-"] > p > input.task-list-item-checkbox:checked::after {
+  -webkit-mask-image: linear-gradient(#000, #000);
+  -webkit-mask-size: 60% 2px;
+  -webkit-mask-position: center;
+}
+.markdown-rendered li.task-list-item[data-task="-"],
+.markdown-source-view.mod-cm6 .HyperMD-task-line[data-task="-"] {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
