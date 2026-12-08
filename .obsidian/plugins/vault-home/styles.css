@@ -1,7 +1,15 @@
 /* vault-home: レイアウトだけ。色・書体は 999-System の paper.css スニペットで決める。 */
 .vh-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.8em; }
 .vh-nav { display: flex; justify-content: center; align-items: center; gap: 1em; margin-bottom: 0.4em; }
-.vh-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.vh-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+/* iPad・iPhone はボタンに左右の余白が付き、列からはみ出すので打ち消す。 */
+.vh-calendar .vh-grid button.vh-cell { width: 100%; min-width: 0; padding-inline: 0; }
+/* ドットの色。スニペットがなくても見えるようにする(:where なのでスニペットが勝つ)。 */
+:where(.vh-marker-schedule) { background: var(--text-muted); }
+:where(.vh-marker-task) { background: var(--text-accent); }
+/* 画面ではなくノートの幅が狭いときも1列にする(iPadでサイドバーを開いた場合など)。 */
+.block-language-vault-home { container-type: inline-size; }
+@container (max-width: 600px) { .vh-cols { grid-template-columns: minmax(0, 1fr); } }
 .vh-wd { font-size: 0.8em; padding: 2px 0; }
 .vh-cell { position: relative; padding: 0.5em 0; background: none; border: none; box-shadow: none; cursor: pointer; border-radius: 0; height: auto; }
 .vh-cell .vh-markers { position: absolute; left: 0; right: 0; bottom: 2px; display: flex; justify-content: center; gap: 3px; }
@@ -27,11 +35,9 @@
 .vh-ntable-due { white-space: nowrap; }
 .vh-ntable-title .vh-check { margin-right: 0.5em; vertical-align: middle; }
 
-.vh-ntable { table-layout: fixed; width: 100%; }
-.vh-ntable th { position: relative; }
 .vh-ntable td { overflow-wrap: anywhere; }
-.vh-ntable.vh-phone { table-layout: auto; }
-.vh-ntable.vh-phone .vh-ntable-due { width: 1%; white-space: nowrap; }
+/* 期限の列は日付の幅に合わせ、残りをタスク名が使う。 */
+.vh-ntable .vh-ntable-due { width: 1%; }
 .vh-ntable-sub { font-size: 0.8em; color: var(--text-muted); margin-left: 2em; }
 .vh-grip {
   position: absolute;

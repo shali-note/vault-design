@@ -547,7 +547,7 @@
   background: var(--background-secondary);
 }
 .vh-marker-task {
-  background: var(--vh-accent);
+  background: var(--vh-accent, var(--text-accent));
 }
 .vh-marker-schedule {
   background: #4a78a8;
