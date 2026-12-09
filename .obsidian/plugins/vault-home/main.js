@@ -136,7 +136,7 @@ var FormModal = class extends import_obsidian2.Modal {
     this.repo = repo;
     this.spec = spec;
     this.onSubmit = onSubmit;
-    this.result = { project: "", title: "", summary: "" };
+    this.result = { project: "", label: "", title: "", summary: "" };
     this.mode = "today";
     this.customDate = toYMD(/* @__PURE__ */ new Date());
     if (spec.presetProject) this.result.project = spec.presetProject;
@@ -145,11 +145,32 @@ var FormModal = class extends import_obsidian2.Modal {
     const { contentEl, spec } = this;
     contentEl.createEl("h3", { text: spec.heading });
     if (spec.askProject && !spec.presetProject) {
+      let select;
+      let label;
       new import_obsidian2.Setting(contentEl).setName("\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8").addDropdown((dd) => {
+        select = dd;
         dd.addOption("", "\u306A\u3057");
         for (const p of this.repo.listProjects()) dd.addOption(p.name, p.name);
-        dd.onChange((v) => this.result.project = v);
+        dd.onChange((v) => {
+          this.result.project = v;
+          if (v && label) label.value = this.result.label = "";
+        });
       });
+      if (spec.askLabel) {
+        const list = contentEl.createEl("datalist", { attr: { id: "vh-labels" } });
+        for (const l of this.repo.listLabels()) list.createEl("option", { value: l });
+        new import_obsidian2.Setting(contentEl).setName("\u30E9\u30D9\u30EB\uFF08\u76F4\u63A5\u5165\u529B\uFF09").addText((t) => {
+          label = t.inputEl;
+          label.setAttribute("list", list.id);
+          t.setPlaceholder("\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u3092\u4F5C\u3089\u306A\u3044\u5206\u985E");
+          t.onChange((v) => {
+            this.result.label = v;
+            if (!v) return;
+            this.result.project = "";
+            select.setValue("");
+          });
+        });
+      }
     }
     new import_obsidian2.Setting(contentEl).setName(spec.titleLabel).addText((t) => {
       t.onChange((v) => this.result.title = v);
@@ -224,6 +245,7 @@ function openAddScheduleModal(app, repo, presetProject) {
       heading: "\u4E88\u5B9A\u3092\u8FFD\u52A0",
       titleLabel: "\u4EF6\u540D",
       askProject: true,
+      askLabel: true,
       presetProject,
       date: { label: "\u65E5\u4ED8", allowNone: false },
       time: true
@@ -231,6 +253,7 @@ function openAddScheduleModal(app, repo, presetProject) {
     async (r) => {
       const file = await repo.createSchedule({
         project: r.project,
+        label: r.label,
         title: r.title,
         date: r.date,
         start: r.start,
@@ -249,11 +272,12 @@ function openAddTaskModal(app, repo, presetProject) {
       heading: "\u30BF\u30B9\u30AF\u3092\u8FFD\u52A0",
       titleLabel: "\u4EF6\u540D",
       askProject: true,
+      askLabel: true,
       presetProject,
       date: { label: "\u671F\u9650", allowNone: true }
     },
     async (r) => {
-      const file = await repo.createTask({ project: r.project, title: r.title, due: r.date });
+      const file = await repo.createTask({ project: r.project, label: r.label, title: r.title, due: r.date });
       new import_obsidian2.Notice(`\u30BF\u30B9\u30AF\u3092\u8FFD\u52A0\u3057\u307E\u3057\u305F: ${r.title}`);
       await app.workspace.getLeaf(false).openFile(file);
     }
@@ -319,6 +343,22 @@ var import_obsidian5 = require("obsidian");
 // src/domain/project.ts
 function projectLink(name) {
   return name ? `[[${name}]]` : "";
+}
+function projectValue(selected, typed, projects, labels) {
+  if (selected) return projectLink(selected);
+  const label = typed.replace(/[[\]]/g, "").trim();
+  const same = (name) => name.toLowerCase() === label.toLowerCase();
+  const project = projects.find(same);
+  return project ? projectLink(project) : labels.find(same) ?? label;
+}
+function usedLabels(values) {
+  const seen = /* @__PURE__ */ new Map();
+  for (const v of values) {
+    if (typeof v !== "string" || v.trim().startsWith("[[")) continue;
+    const label = v.trim();
+    if (label && !seen.has(label.toLowerCase())) seen.set(label.toLowerCase(), label);
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b, "ja"));
 }
 function projectName(value) {
   if (typeof value !== "string") return "";
@@ -1103,6 +1143,16 @@ var Repository = class {
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
+  /** 予定・タスクで直接入力したことのあるラベル。 */
+  listLabels() {
+    const prefix = `${FOLDERS.items}/`;
+    return usedLabels(
+      this.app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(prefix)).map((f) => this.app.metadataCache.getFileCache(f)?.frontmatter?.project)
+    );
+  }
+  projectProp(project, label = "") {
+    return projectValue(project, label, this.listProjects().map((p) => p.name), this.listLabels());
+  }
   async createSchedule(i) {
     const content = await this.templateContent("schedule", {
       title: i.title,
@@ -1119,7 +1169,7 @@ var Repository = class {
     await this.setRequiredProps("schedule", file, (fm) => {
       fm.kind = "schedule";
       fm.title = i.title;
-      fm.project = projectLink(i.project);
+      fm.project = this.projectProp(i.project, i.label);
       fm.date = i.date;
       if (i.start) fm.start = i.start;
       if (i.end) fm.end = i.end;
@@ -1140,7 +1190,7 @@ var Repository = class {
     await this.setRequiredProps("task", file, (fm) => {
       fm.kind = "task";
       fm.title = i.title;
-      fm.project = projectLink(i.project);
+      fm.project = this.projectProp(i.project, i.label);
       if (i.due) fm.due = i.due;
       fm.done = false;
     });
