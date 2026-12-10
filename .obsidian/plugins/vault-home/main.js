@@ -596,6 +596,11 @@ function cancelInSlice(data, slice, line) {
   lines[starts[0] + line] = next;
   return lines.join(eol);
 }
+function tasksEnabled(frontmatter) {
+  const v = frontmatter?.tasks;
+  if (v === false) return false;
+  return !(typeof v === "string" && ["off", "false"].includes(v.trim().toLowerCase()));
+}
 function sortNoteTasks(rows) {
   return rows.filter((r) => !r.done).sort((a, b) => {
     if (a.due !== b.due) {
@@ -718,7 +723,59 @@ function parseHomeOptions(source) {
 
 // src/ui/note-tasks-block.ts
 var import_obsidian7 = require("obsidian");
-function renderNoteTasks(app, repo, el, ctx, parent) {
+
+// src/domain/column-widths.ts
+var DEFAULT_WIDTHS = [55, 30, 15];
+var DEFAULT_WIDTHS_2 = [75, 25];
+var MIN_WIDTH = 8;
+function resizeColumns(widths, i, delta) {
+  const out = [...widths];
+  const total = out[i] + out[i + 1];
+  const left = Math.min(Math.max(out[i] + delta, MIN_WIDTH), total - MIN_WIDTH);
+  out[i] = left;
+  out[i + 1] = total - left;
+  return out;
+}
+function normalizeWidths(saved, count) {
+  if (!Array.isArray(saved) || saved.length !== count || !saved.every((n) => typeof n === "number" && Number.isFinite(n) && n > 0)) {
+    return count === 2 ? [...DEFAULT_WIDTHS_2] : [...DEFAULT_WIDTHS];
+  }
+  const sum = saved.reduce((a, b) => a + b, 0);
+  return sum === 100 ? [...saved] : saved.map((n) => n / sum * 100);
+}
+
+// src/ui/column-resize.ts
+function resizableColumns(table, colgroup, headers, store) {
+  let widths = normalizeWidths(store?.get(), headers.length);
+  const cols = headers.map(() => colgroup.createEl("col"));
+  const apply = () => cols.forEach((c, i) => c.style.width = `${widths[i]}%`);
+  apply();
+  headers.forEach((th, i) => {
+    if (i === headers.length - 1) return;
+    const grip = th.createSpan({ cls: "vh-grip" });
+    grip.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      grip.setPointerCapture(e.pointerId);
+      const startX = e.clientX;
+      const startWidths = widths;
+      const tableWidth = table.getBoundingClientRect().width;
+      const move = (ev) => {
+        widths = resizeColumns(startWidths, i, (ev.clientX - startX) / tableWidth * 100);
+        apply();
+      };
+      const up = () => {
+        grip.removeEventListener("pointermove", move);
+        grip.removeEventListener("pointerup", up);
+        store?.set(widths);
+      };
+      grip.addEventListener("pointermove", move);
+      grip.addEventListener("pointerup", up);
+    });
+  });
+}
+
+// src/ui/note-tasks-block.ts
+function renderNoteTasks(app, repo, el, ctx, parent, widths) {
   const heading = el.createDiv();
   void import_obsidian7.MarkdownRenderer.render(app, `## ${NOTE_TASKS.view}`, heading, ctx.sourcePath, parent);
   const body = el.createDiv({ cls: "vh-ntasks" });
@@ -728,8 +785,13 @@ function renderNoteTasks(app, repo, el, ctx, parent) {
     body.empty();
     const table = body.createEl("table", { cls: "vh-ntable" });
     const head = table.createTHead().createEl("tr");
-    head.createEl("th", { text: "\u30BF\u30B9\u30AF\u540D" });
+    const nameHead = head.createEl("th", { text: "\u30BF\u30B9\u30AF\u540D" });
     head.createEl("th", { cls: "vh-ntable-due", text: "\u671F\u9650" });
+    if (!import_obsidian7.Platform.isMobile) {
+      table.addClass("vh-resizable");
+      const colgroup = table.createEl("colgroup");
+      resizableColumns(table, colgroup, [nameHead, head.children[1]], widths);
+    }
     const tbody = table.createTBody();
     for (const r of rows) {
       const tr = tbody.createEl("tr");
@@ -770,7 +832,7 @@ async function checkRef(app, ref, sourcePath) {
   }
   return null;
 }
-function renderHomeBlock(app, repo, el, ctx, source = "") {
+function renderHomeBlock(app, repo, el, ctx, source = "", widths) {
   const options = parseHomeOptions(source);
   const bar = el.createDiv({ cls: "vh-add-bar" });
   const add = (label, run) => bar.createEl("button", { text: label, cls: "vh-btn" }).addEventListener("click", run);
@@ -787,7 +849,7 @@ function renderHomeBlock(app, repo, el, ctx, source = "") {
   for (const ref of [...options.tasks, ...options.projects]) {
     const slot = right.createDiv({ cls: "vh-embed" });
     if (ref.base === NOTE_TASKS_BASE) {
-      renderNoteTasks(app, repo, slot, ctx, child);
+      renderNoteTasks(app, repo, slot, ctx, child, widths);
       continue;
     }
     void (async () => {
@@ -870,55 +932,6 @@ function parseMemoOptions(source) {
     else filter.category = m[2].replace(/^#?(memo\/)?/i, "") || null;
   }
   return filter;
-}
-
-// src/domain/column-widths.ts
-var DEFAULT_WIDTHS = [55, 30, 15];
-var MIN_WIDTH = 8;
-function resizeColumns(widths, i, delta) {
-  const out = [...widths];
-  const total = out[i] + out[i + 1];
-  const left = Math.min(Math.max(out[i] + delta, MIN_WIDTH), total - MIN_WIDTH);
-  out[i] = left;
-  out[i + 1] = total - left;
-  return out;
-}
-function normalizeWidths(saved, count) {
-  if (!Array.isArray(saved) || saved.length !== count || !saved.every((n) => typeof n === "number" && Number.isFinite(n) && n > 0)) {
-    return [...DEFAULT_WIDTHS];
-  }
-  const sum = saved.reduce((a, b) => a + b, 0);
-  return sum === 100 ? [...saved] : saved.map((n) => n / sum * 100);
-}
-
-// src/ui/column-resize.ts
-function resizableColumns(table, colgroup, headers, store) {
-  let widths = normalizeWidths(store?.get(), headers.length);
-  const cols = headers.map(() => colgroup.createEl("col"));
-  const apply = () => cols.forEach((c, i) => c.style.width = `${widths[i]}%`);
-  apply();
-  headers.forEach((th, i) => {
-    if (i === headers.length - 1) return;
-    const grip = th.createSpan({ cls: "vh-grip" });
-    grip.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      grip.setPointerCapture(e.pointerId);
-      const startX = e.clientX;
-      const startWidths = widths;
-      const tableWidth = table.getBoundingClientRect().width;
-      const move = (ev) => {
-        widths = resizeColumns(startWidths, i, (ev.clientX - startX) / tableWidth * 100);
-        apply();
-      };
-      const up = () => {
-        grip.removeEventListener("pointermove", move);
-        grip.removeEventListener("pointerup", up);
-        store?.set(widths);
-      };
-      grip.addEventListener("pointermove", move);
-      grip.addEventListener("pointerup", up);
-    });
-  });
 }
 
 // src/ui/memo-block.ts
@@ -1208,6 +1221,7 @@ var Repository = class {
     await this.setRequiredProps("note", file, (fm) => {
       if (i.project) fm.project = projectLink(i.project);
       fm.created = created;
+      fm.tasks = true;
     });
     return file;
   }
@@ -1370,9 +1384,9 @@ var Repository = class {
     const rows = [];
     for (const f of this.app.vault.getMarkdownFiles()) {
       if (!roots.some((r) => f.path.startsWith(r)) || skips.some((k) => f.path.startsWith(k))) continue;
-      const items = (this.app.metadataCache.getFileCache(f)?.listItems ?? []).filter(
-        (li) => li.task !== void 0
-      );
+      const cache = this.app.metadataCache.getFileCache(f);
+      if (!tasksEnabled(cache?.frontmatter)) continue;
+      const items = (cache?.listItems ?? []).filter((li) => li.task !== void 0);
       if (items.length === 0) continue;
       const lines = (await this.app.vault.cachedRead(f)).split(/\r?\n/);
       for (const li of items) {
@@ -1520,6 +1534,13 @@ var VaultHomePlugin = class extends import_obsidian11.Plugin {
       }
     };
     registerCheckboxCycle(this);
+    const noteTaskWidths = {
+      get: () => this.settings.noteTaskWidths,
+      set: (w) => {
+        this.settings.noteTaskWidths = w;
+        void this.saveData(this.settings);
+      }
+    };
     this.addCommand({
       id: "add-schedule",
       name: "\u4E88\u5B9A\u3092\u8FFD\u52A0",
@@ -1564,7 +1585,7 @@ var VaultHomePlugin = class extends import_obsidian11.Plugin {
     );
     this.registerMarkdownCodeBlockProcessor(
       "vault-home",
-      (src, el, ctx) => renderHomeBlock(this.app, this.repo, el, ctx, src)
+      (src, el, ctx) => renderHomeBlock(this.app, this.repo, el, ctx, src, noteTaskWidths)
     );
     this.registerMarkdownCodeBlockProcessor(
       "vault-calendar",

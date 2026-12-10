@@ -38,6 +38,10 @@
 .vh-ntable td { overflow-wrap: anywhere; }
 /* 期限の列は日付の幅に合わせ、残りをタスク名が使う。 */
 .vh-ntable .vh-ntable-due { width: 1%; }
+/* PC: 列の幅を動かせる表。幅は colgroup で決める。 */
+.vh-ntable.vh-resizable { table-layout: fixed; }
+.vh-ntable.vh-resizable .vh-ntable-due { width: auto; }
+.vh-ntable th { position: relative; }
 .vh-ntable-sub { font-size: 0.8em; color: var(--text-muted); margin-left: 2em; }
 .vh-grip {
   position: absolute;

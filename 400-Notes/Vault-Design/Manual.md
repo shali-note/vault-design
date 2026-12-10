@@ -117,7 +117,7 @@ created: 2026-12-04
 | 予定 | `kind: schedule`、`title`、`project`、`date`、`start`、`end` |
 | タスク | `kind: task`、`title`、`project`、`due`、`done`、`doneDate` |
 | プロジェクトのHOME | `name`、`status`（`active` / `done`）、`start`、`end`（完了時のみ）、`summary`、`img`（アイコン画像のパス。既定は `999-System/Attachments/PJ_Logo/none.png`。自作のBaseで使う） |
-| ノート | `project`、`created` |
+| ノート | `project`、`created`、`tasks`（「ノートを追加」で作ると `true`。6.5） |
 | デイリー | `date` |
 
 - `project` が空なら「プロジェクトなし」。
@@ -225,6 +225,8 @@ tasks: off
 - 表のチェックを入れると、ノートの該当行が `- [x]` に書き換わり、表から消える。
 - ファイル名のリンクを押すと、そのノートの該当行が開く。
 - 対象は `100-Daily`、`200-Projects`、`300-Schedule and Tasks`（予定・タスクのファイルの本文も）、`400-Notes`。
+- **集めたくないノート**（チェックシートなど）は、プロパティ `tasks` をオフ（`false`、または `off`）にする。HOMEの表に出なくなるだけで、チェックボックスはふつうに押せる。`tasks` がないノートは、集める。
+- **ノートの一部だけ集めたくないとき**は、その行をコールアウト（`> [!check]` など）の中に入れる。`>` で始まる行は集めない。
 - 完了済み、取り消し（`- [-]`）、完了タスクの置き場（`Tasks/_Archives`）、`999-System`、設計メモ（`400-Notes/Vault-Design`）は対象外。
 - 表の出し方は `tasks:` に `note-tasks` と書く。何も書かなければ、既定の最後に出る。`tasks: off` や、他のビューだけを書くと出ない。
 - カレンダーのドットと日別一覧には、まだ出ない。
