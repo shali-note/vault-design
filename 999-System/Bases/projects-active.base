@@ -2,11 +2,15 @@ filters:
   and:
     - file.inFolder("200-Projects")
     - status == "active"
+    - if(parent, false, true)
 formulas:
   project_link: link(file.path, name)
+  subs: 'if(sub_total, sub_active.toString() + "/" + sub_total.toString(), "")'
 properties:
   formula.project_link:
     displayName: プロジェクト
+  formula.subs:
+    displayName: サブ
   note.summary:
     displayName: 概要
   note.start:
@@ -16,6 +20,7 @@ views:
     name: 進行中のプロジェクト
     order:
       - formula.project_link
+      - formula.subs
       - summary
       - start
     sort:

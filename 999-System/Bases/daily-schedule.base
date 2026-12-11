@@ -4,6 +4,7 @@ filters:
     - kind == "schedule"
     - if(date, date(date) == date(this.file.basename), false)
 formulas:
+  project_view: 'if(project && project.isType("link") && project.asFile() && project.asFile().properties.parent, link(project.asFile().path, "/" + project.asFile().basename), project)'
   title_link: link(file.path, if(title, title, file.name))
 properties:
   note.start:
@@ -12,7 +13,7 @@ properties:
     displayName: 終了
   formula.title_link:
     displayName: 予定
-  note.project:
+  formula.project_view:
     displayName: プロジェクト
 views:
   - type: table
@@ -21,7 +22,7 @@ views:
       - start
       - end
       - formula.title_link
-      - project
+      - formula.project_view
     sort:
       - property: start
         direction: ASC

@@ -21,6 +21,7 @@
 .vh-title { flex: 1; cursor: pointer; }
 .vh-time, .vh-due, .vh-project { font-size: 0.85em; white-space: nowrap; }
 .vh-add-bar { display: flex; gap: 0.5em; margin-bottom: 0.8em; }
+.vh-sub-line { margin-bottom: 0.4em; color: var(--text-muted); }
 .vh-empty { padding: 0.4em 0; }
 .vh-error { min-height: 1.2em; }
 .vh-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2em; align-items: start; }

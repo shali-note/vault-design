@@ -4,13 +4,14 @@ filters:
     - kind == "task"
     - done != true
 formulas:
+  project_view: 'if(project && project.isType("link") && project.asFile() && project.asFile().properties.parent, link(project.asFile().path, "/" + project.asFile().basename), project)'
   title_link: link(file.path, if(title, title, file.name))
 properties:
   note.done:
     displayName: 完了
   formula.title_link:
     displayName: タスク
-  note.project:
+  formula.project_view:
     displayName: プロジェクト
   note.due:
     displayName: 期限
@@ -23,7 +24,7 @@ views:
     order:
       - done
       - formula.title_link
-      - project
+      - formula.project_view
       - due
     sort:
       - property: due
@@ -38,7 +39,7 @@ views:
     order:
       - done
       - formula.title_link
-      - project
+      - formula.project_view
       - due
     columnSize:
       formula.title_link: 151
@@ -50,7 +51,7 @@ views:
     order:
       - done
       - formula.title_link
-      - project
+      - formula.project_view
       - due
     sort:
       - property: due
@@ -65,6 +66,6 @@ views:
     order:
       - done
       - formula.title_link
-      - project
+      - formula.project_view
     columnSize:
       formula.title_link: 178
