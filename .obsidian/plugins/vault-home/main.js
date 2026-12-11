@@ -1007,7 +1007,7 @@ function renderHomeBlock(app, repo, el, ctx, source = "", widths) {
   add("\uFF0B \u30BF\u30B9\u30AF", () => openAddTaskModal(app, repo));
   add("\uFF0B \u30CE\u30FC\u30C8", () => openAddNoteModal(app, repo));
   add("\uFF0B \u30D7\u30ED\u30B8\u30A7\u30AF\u30C8", () => openAddProjectModal(app, repo));
-  const cols = el.createDiv({ cls: "vh-cols" });
+  const cols = el.createDiv({ cls: "vh-root" }).createDiv({ cls: "vh-cols" });
   const left = cols.createDiv({ cls: "vh-col vh-col-left" });
   const right = cols.createDiv({ cls: "vh-col vh-col-right" });
   renderCalendarBlock(app, repo, left, ctx);

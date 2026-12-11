@@ -9,9 +9,8 @@
 :where(.vh-marker-task) { background: var(--text-accent); }
 :where(.vh-marker-daily) { background: #4f9a58; }
 :where(.vh-marker-note) { background: #e8901a; }
-/* 画面ではなくノートの幅が狭いときも1列にする(iPadでサイドバーを開いた場合など)。 */
-.block-language-vault-home { container-type: inline-size; }
-@container (max-width: 600px) { .vh-cols { grid-template-columns: minmax(0, 1fr); } }
+/* 2列か1列かは、画面ではなくこの枠(分割したペイン)の幅で決める。 */
+.vh-root { container-type: inline-size; }
 .vh-wd { font-size: 0.8em; padding: 2px 0; }
 .vh-cell { position: relative; padding: 0.5em 0; background: none; border: none; box-shadow: none; cursor: pointer; border-radius: 0; height: auto; }
 .vh-cell .vh-markers { position: absolute; left: 0; right: 0; bottom: 2px; display: flex; justify-content: center; gap: 2px; }
@@ -27,7 +26,8 @@
 .vh-empty { padding: 0.4em 0; }
 .vh-error { min-height: 1.2em; }
 .vh-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2em; align-items: start; }
-@media (max-width: 900px) { .vh-cols { grid-template-columns: minmax(0, 1fr); } }
+/* 上の .vh-cols より後ろに書く(同じ強さなら後ろが勝つ)。 */
+@container (max-width: 700px) { .vh-cols { grid-template-columns: minmax(0, 1fr); } }
 .vh-col-right > h2:first-child { margin-top: 0; }
 .vh-add-bar .vh-btn-close { margin-left: auto; }
 
