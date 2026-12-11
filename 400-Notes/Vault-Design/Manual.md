@@ -378,10 +378,19 @@ npm run deploy -- "D:/Documents/vault-design"     # Vaultに配置
 3. 必要なら、ホットキーに `Vault Home: 〇〇を追加` を割り当てる。
 4. Templater を使うなら、設定の「User script folder」に `999-System/Scripts` を指定する（コールアウト選択の `callout.js` が使える）。
 
+## 9.6 PC・スマホ間で同期する（Remotely Save を使う場合）
+
+Remotely Save の設定は、**端末ごとに別**。PC で変えても、スマホやタブレットには届かない。新しい端末では、次を設定する。
+
+- **「Sync _ Files Or Folders」を「Enable」にする。** 初期値は「Disable」で、`_` で始まるフォルダは同期されない。この Vault では、`_Archives`（完了したプロジェクトとタスク）、`_Inbox`（プロジェクトなしのノート）、`_WebClip` が該当する。
+- 「Regex Of Paths To Ignore」で、`.git/`、`.dev/`、`.obsidian` の端末ごとの設定ファイル（`workspace.json`、`community-plugins.json` など）と、Remotely Save 自身のフォルダ（`.obsidian/plugins/remotely-save/`）を除く。
+- `community-plugins.json` は同期しないので、プラグイン（`vault-home` など）は、端末ごとに「コミュニティプラグイン」でオンにする。
+
 ## 10. 困ったとき
 
 | 症状 | 見るところ |
 |---|---|
+| 完了済みのタスクやノートが端末にだけ出ない | その端末の Remotely Save の「Sync _ Files Or Folders」が「Enable」か（9.6章） |
 | 一覧に予定・タスクが出ない | `kind`、`date` / `due` の書式が `YYYY-MM-DD` か |
 | 完了してもフォルダが動かない | プラグインが有効か。`Ctrl+R` をしたか |
 | 完了にしたプロジェクトが動かない | 移動先に同じ名前のフォルダがないか（あると通知が出て止まる） |
