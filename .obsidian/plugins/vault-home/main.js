@@ -527,6 +527,40 @@ function markerDates(items, year, month) {
   return out;
 }
 
+// src/domain/daymarks.ts
+var ROOTS = ["200-Projects/", "400-Notes/"];
+var SKIPS = ["400-Notes/Vault-Design/"];
+function parseNote(path, fm) {
+  if (!fm || fm.kind !== void 0) return null;
+  if (!ROOTS.some((r) => path.startsWith(r)) || SKIPS.some((s) => path.startsWith(s))) return null;
+  if (isProjectHome(path)) return null;
+  const created = fm.created;
+  if (typeof created !== "string" || !parseYMD(created)) return null;
+  const base = path.split("/").pop().replace(/\.md$/, "");
+  const title = base.replace(/^\d{4}-\d{2}-\d{2}\s+/, "") || base;
+  return { path, title, project: projectName(fm.project), created };
+}
+function dayMarks(items, dailies, notes, year, month) {
+  const prefix = toYMD(new Date(year, month - 1, 1)).slice(0, 7);
+  const out = /* @__PURE__ */ new Map();
+  const at = (d) => {
+    const m = out.get(d) ?? { daily: false, note: false, schedule: false, task: false };
+    out.set(d, m);
+    return m;
+  };
+  for (const [d, m] of markerDates(items, year, month)) {
+    const x = at(d);
+    x.schedule = m.schedule;
+    x.task = m.task;
+  }
+  for (const d of dailies) if (d.startsWith(prefix)) at(d).daily = true;
+  for (const n of notes) if (n.created.startsWith(prefix)) at(n.created).note = true;
+  return out;
+}
+function notesOnDate(notes, date) {
+  return notes.filter((n) => n.created === date).sort((a, b) => a.title.localeCompare(b.title, "ja"));
+}
+
 // src/ui/day-block.ts
 var import_obsidian4 = require("obsidian");
 function fileAt(app, path) {
@@ -538,7 +572,7 @@ function open(app, file) {
 }
 function renderRows(app, repo, el, schedules, tasks, emptyText) {
   if (schedules.length === 0 && tasks.length === 0) {
-    el.createDiv({ cls: "vh-empty", text: emptyText });
+    if (emptyText) el.createDiv({ cls: "vh-empty", text: emptyText });
     return;
   }
   if (schedules.length > 0) {
@@ -606,6 +640,8 @@ function renderCalendarBlock(app, repo, el, ctx) {
   const render = () => {
     const today = toYMD(/* @__PURE__ */ new Date());
     const items = repo.loadItems();
+    const notes = repo.loadNotes();
+    const dailies = repo.loadDailyDates();
     el.empty();
     const root = el.createDiv({ cls: "vh-calendar" });
     const head = root.createDiv({ cls: "vh-head" });
@@ -626,7 +662,7 @@ function renderCalendarBlock(app, repo, el, ctx) {
     nav.createEl("button", { cls: "vh-btn", text: "\u226B" }).addEventListener("click", () => go(1));
     const grid = root.createDiv({ cls: "vh-grid" });
     for (const w of WEEKDAYS) grid.createDiv({ cls: "vh-wd", text: w });
-    const markers = markerDates(items, year, month);
+    const markers = dayMarks(items, dailies, notes, year, month);
     for (const week of monthGrid(year, month)) {
       for (const cell of week) {
         const c = grid.createEl("button", { cls: "vh-cell" });
@@ -637,6 +673,8 @@ function renderCalendarBlock(app, repo, el, ctx) {
         const mk = cell.inMonth ? markers.get(cell.date) : void 0;
         if (mk) {
           const dots = c.createSpan({ cls: "vh-markers" });
+          if (mk.daily) dots.createSpan({ cls: "vh-marker vh-marker-daily" });
+          if (mk.note) dots.createSpan({ cls: "vh-marker vh-marker-note" });
           if (mk.schedule) dots.createSpan({ cls: "vh-marker vh-marker-schedule" });
           if (mk.task) dots.createSpan({ cls: "vh-marker vh-marker-task" });
         }
@@ -655,7 +693,31 @@ function renderCalendarBlock(app, repo, el, ctx) {
       link.addEventListener("click", () => void app.workspace.getLeaf(false).openFile(dailyFile));
     }
     const { schedules, tasks } = itemsOnDate(items, selected);
-    renderRows(app, repo, list, schedules, tasks, "\u4E88\u5B9A\u30FB\u30BF\u30B9\u30AF\u306F\u3042\u308A\u307E\u305B\u3093");
+    const dayNotes = notesOnDate(notes, selected);
+    if (dailyFile instanceof import_obsidian5.TFile) {
+      list.createDiv({ cls: "vh-label vh-label-daily", text: "\u30C7\u30A4\u30EA\u30FC" });
+      const row = list.createDiv({ cls: "vh-row" });
+      row.createSpan({ cls: "vh-dotslot" }).createSpan({ cls: "vh-marker vh-marker-daily" });
+      const title = row.createSpan({ cls: "vh-title", text: dailyFile.basename });
+      title.addEventListener("click", () => void app.workspace.getLeaf(false).openFile(dailyFile));
+    }
+    if (dayNotes.length > 0) {
+      list.createDiv({ cls: "vh-label vh-label-note", text: "\u30CE\u30FC\u30C8" });
+      for (const n of dayNotes) {
+        const row = list.createDiv({ cls: "vh-row" });
+        row.createSpan({ cls: "vh-dotslot" }).createSpan({ cls: "vh-marker vh-marker-note" });
+        const file = app.vault.getAbstractFileByPath(n.path);
+        const title = row.createSpan({ cls: "vh-title", text: n.title });
+        title.addEventListener("click", () => {
+          if (file instanceof import_obsidian5.TFile) void app.workspace.getLeaf(false).openFile(file);
+        });
+        if (n.project) row.createSpan({ cls: "vh-project", text: n.project });
+      }
+    }
+    renderRows(app, repo, list, schedules, tasks, "");
+    if (!dailyFile && dayNotes.length === 0 && schedules.length === 0 && tasks.length === 0) {
+      list.createDiv({ cls: "vh-empty", text: "\u4E88\u5B9A\u30FB\u30BF\u30B9\u30AF\u306F\u3042\u308A\u307E\u305B\u3093" });
+    }
   };
   attachLive(app, el, ctx, render);
 }
@@ -1249,6 +1311,20 @@ var Repository = class {
       if (item) items.push(item);
     }
     return items;
+  }
+  /** `created` を持つノート(カレンダーのドットと一覧に使う)。 */
+  loadNotes() {
+    const out = [];
+    for (const f of this.app.vault.getMarkdownFiles()) {
+      const note = parseNote(f.path, this.app.metadataCache.getFileCache(f)?.frontmatter);
+      if (note) out.push(note);
+    }
+    return out;
+  }
+  /** デイリーがある日(ファイル名が日付のもの)。 */
+  loadDailyDates() {
+    const prefix = `${FOLDERS.daily}/`;
+    return this.app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(prefix) && parseYMD(f.basename)).map((f) => f.basename);
   }
   /** status が done でないプロジェクト(進行中のフォルダにあるもの)。子は親の後ろに並ぶ。 */
   listProjects() {

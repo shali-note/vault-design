@@ -7,13 +7,15 @@
 /* ドットの色。スニペットがなくても見えるようにする(:where なのでスニペットが勝つ)。 */
 :where(.vh-marker-schedule) { background: var(--text-muted); }
 :where(.vh-marker-task) { background: var(--text-accent); }
+:where(.vh-marker-daily) { background: #4f9a58; }
+:where(.vh-marker-note) { background: #e8901a; }
 /* 画面ではなくノートの幅が狭いときも1列にする(iPadでサイドバーを開いた場合など)。 */
 .block-language-vault-home { container-type: inline-size; }
 @container (max-width: 600px) { .vh-cols { grid-template-columns: minmax(0, 1fr); } }
 .vh-wd { font-size: 0.8em; padding: 2px 0; }
 .vh-cell { position: relative; padding: 0.5em 0; background: none; border: none; box-shadow: none; cursor: pointer; border-radius: 0; height: auto; }
-.vh-cell .vh-markers { position: absolute; left: 0; right: 0; bottom: 2px; display: flex; justify-content: center; gap: 3px; }
-.vh-cell .vh-marker { width: 4px; height: 4px; border-radius: 50%; }
+.vh-cell .vh-markers { position: absolute; left: 0; right: 0; bottom: 2px; display: flex; justify-content: center; gap: 2px; }
+.vh-cell .vh-marker { width: 5px; height: 5px; border-radius: 50%; }
 .vh-daylist { margin-top: 1em; }
 .vh-dayhead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.4em; }
 .vh-label { font-size: 0.8em; margin-top: 0.6em; }
