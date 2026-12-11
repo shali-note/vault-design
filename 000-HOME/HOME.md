@@ -5,10 +5,10 @@
 ---
 ```vault-home
 tasks: tasks-all#未完了, note-tasks
-projects: projects-active#進行中のプロジェクト
+projects: none
 ```
 ---
-
+## Projects
 ![[projects-active.base#カード]]
 
 ---

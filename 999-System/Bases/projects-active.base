@@ -5,7 +5,8 @@ filters:
     - if(parent, false, true)
 formulas:
   project_link: link(file.path, name)
-  subs: 'if(sub_total, sub_active.toString() + "/" + sub_total.toString(), "")'
+  subs: if(sub_total, sub_active.toString() + "/" + sub_total.toString(), "")
+  SubProjects: if(sub_total>0,sub_active+"/"+sub_total,"")
 properties:
   formula.project_link:
     displayName: プロジェクト
@@ -31,6 +32,10 @@ views:
       note.summary: 244
   - type: cards
     name: カード
+    order:
+      - file.name
+      - formula.SubProjects
     image: note.img
     imageAspectRatio: 1
     cardSize: 160
+    imageFit: contain
