@@ -8,6 +8,7 @@ views:
     filters:
       and:
         - file.ext != "base"
+        - file.ext != "txt"
     image: file.file
     imageFit: contain
     cardSize: 110
