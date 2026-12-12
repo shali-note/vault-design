@@ -1,0 +1,13 @@
+filters:
+  or:
+    - file.folder == "999-System/Attachments/PJ_Logo"
+    - file.folder == "999-System/Attachments/icons"
+views:
+  - type: cards
+    name: ビュー
+    filters:
+      and:
+        - file.ext != "base"
+    image: file.file
+    imageFit: contain
+    cardSize: 110
