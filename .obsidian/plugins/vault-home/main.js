@@ -729,12 +729,14 @@ var import_obsidian6 = require("obsidian");
 // src/domain/notetasks.ts
 var TASK_LINE = /^\s*(?:[-*+]|\d+[.)])\s+\[(.)\]\s+(.*)$/;
 var DUE = /📅\s*(\d{4}-\d{2}-\d{2})/;
+var NO_TASK_TAG = /(?:^|\s)#notask(?=\s|$)/i;
 function parseTaskLine(line) {
   const m = TASK_LINE.exec(line);
   if (!m) return null;
   const mark = m[1];
   if (mark !== " " && mark !== "x" && mark !== "X" && mark !== "-") return null;
   let text = m[2];
+  if (NO_TASK_TAG.test(text)) return null;
   let due;
   const d = DUE.exec(text);
   if (d && parseYMD(d[1])) {
