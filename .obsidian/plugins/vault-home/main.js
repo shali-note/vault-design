@@ -23,7 +23,7 @@ __export(main_exports, {
   default: () => VaultHomePlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian11 = require("obsidian");
+var import_obsidian12 = require("obsidian");
 
 // src/domain/dates.ts
 var pad = (n) => String(n).padStart(2, "0");
@@ -109,7 +109,7 @@ function projectNotesFolder(homePath) {
 }
 
 // src/ui/add-block.ts
-var import_obsidian3 = require("obsidian");
+var import_obsidian4 = require("obsidian");
 
 // src/ui/live.ts
 var import_obsidian = require("obsidian");
@@ -123,8 +123,188 @@ function attachLive(app, el, ctx, render) {
   render();
 }
 
-// src/ui/modals.ts
+// src/ui/sub-progress-block.ts
 var import_obsidian2 = require("obsidian");
+
+// src/domain/home-options.ts
+var NOTE_TASKS_BASE = "@notes";
+var NOTE_TASKS = { base: NOTE_TASKS_BASE, view: "\u30CE\u30FC\u30C8\u5185\u306E\u30BF\u30B9\u30AF" };
+var SUB_PROGRESS_BASE = "@subprojects";
+var SUB_PROGRESS = { base: SUB_PROGRESS_BASE, view: "\u30B5\u30D6\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u306E\u9032\u6357" };
+var DEFAULT_TASKS = [
+  { base: "tasks-home", view: "\u671F\u9650\u8D85\u904E" },
+  { base: "tasks-home", view: "\u4ECA\u65E5" },
+  { base: "tasks-home", view: "\u3053\u308C\u304B\u3089" },
+  { base: "tasks-home", view: "\u671F\u9650\u306A\u3057" },
+  NOTE_TASKS
+];
+var DEFAULT_PROJECTS = [
+  { base: "projects-active", view: "\u9032\u884C\u4E2D\u306E\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8" }
+];
+var ALIASES = {
+  overdue: DEFAULT_TASKS[0],
+  today: DEFAULT_TASKS[1],
+  upcoming: DEFAULT_TASKS[2],
+  none: DEFAULT_TASKS[3],
+  "note-tasks": NOTE_TASKS,
+  subprojects: SUB_PROGRESS,
+  "sub-progress": SUB_PROGRESS,
+  all: { base: "tasks-all", view: "\u5168\u3066" },
+  "all-incomplete": { base: "tasks-all", view: "\u672A\u5B8C\u4E86" },
+  "all-incomplate": { base: "tasks-all", view: "\u672A\u5B8C\u4E86" }
+  // 綴りの揺れを許す
+};
+var ALL_CALENDAR_PARTS = { daily: true, notes: true, schedule: true, tasks: true };
+function entryToRef(entry) {
+  const hash = entry.indexOf("#");
+  if (hash >= 0) {
+    return { base: entry.slice(0, hash).trim().replace(/\.base$/i, ""), view: entry.slice(hash + 1).trim() };
+  }
+  return ALIASES[entry.toLowerCase()] ?? { base: entry.replace(/\.base$/i, ""), view: "" };
+}
+var sameRef = (a, b) => a.base === b.base && a.view === b.view;
+function parseRefs(value, fallback, allowOn) {
+  const out = [];
+  let any = false;
+  for (const raw of value.split(/[,、]/)) {
+    const entry = raw.trim();
+    if (!entry) continue;
+    any = true;
+    const key = entry.toLowerCase();
+    if (key === "off") return [];
+    if (allowOn && key === "on") {
+      for (const r of fallback) if (!out.some((o) => sameRef(o, r))) out.push(r);
+      continue;
+    }
+    const ref = entryToRef(entry);
+    if (!out.some((o) => sameRef(o, ref))) out.push(ref);
+  }
+  return any ? out : [...fallback];
+}
+var PART_NAMES = {
+  daily: "daily",
+  note: "notes",
+  notes: "notes",
+  schedule: "schedule",
+  tasks: "tasks",
+  task: "tasks"
+};
+function parseItem(entry) {
+  const key = entry.toLowerCase();
+  if (key === "calendar" || key.startsWith("calendar+")) {
+    const parts = { daily: false, notes: false, schedule: false, tasks: false };
+    for (const raw of key.split("+").slice(1)) {
+      const name = PART_NAMES[raw.trim()];
+      if (!name) {
+        return [{ kind: "error", text: `\u300C${entry}\u300D\u306E\u300C${raw.trim()}\u300D\u306F\u66F8\u3051\u307E\u305B\u3093\uFF08schedule / tasks / daily / notes\uFF09` }];
+      }
+      parts[name] = true;
+    }
+    return [{ kind: "calendar", parts }];
+  }
+  if (key === "projects" || key === "on") return DEFAULT_PROJECTS.map((ref) => ({ kind: "view", ref }));
+  return [{ kind: "view", ref: entryToRef(entry) }];
+}
+function parseRow(value) {
+  return value.split("|").map(
+    (col) => col.split(/[,、]/).map((e) => e.trim()).filter(Boolean).flatMap(parseItem)
+  ).filter((items) => items.length > 0);
+}
+function parseHomeOptions(source) {
+  let tasks = [...DEFAULT_TASKS];
+  let projects = [...DEFAULT_PROJECTS];
+  const rows = [];
+  let hasRow = false;
+  for (const line of source.split(/\r?\n/)) {
+    const m = /^\s*(tasks|projects|row)\s*[:：]\s*(.*)$/i.exec(line);
+    if (!m) continue;
+    const name = m[1].toLowerCase();
+    if (name === "tasks") tasks = parseRefs(m[2], DEFAULT_TASKS, false);
+    else if (name === "projects") projects = parseRefs(m[2], DEFAULT_PROJECTS, true);
+    else {
+      hasRow = true;
+      const cols = parseRow(m[2]);
+      if (cols.length > 0) rows.push(cols);
+    }
+  }
+  return { tasks, projects, rows: hasRow && rows.length > 0 ? rows : null };
+}
+function homeLayout(options) {
+  if (options.rows) return options.rows;
+  const views = [...options.tasks, ...options.projects].map((ref) => ({ kind: "view", ref }));
+  return [[[{ kind: "calendar", parts: ALL_CALENDAR_PARTS }], views]];
+}
+
+// src/ui/sub-progress-block.ts
+var noBreak = (ymd) => ymd.replace(/-/g, "\u2011");
+function progressCell(td, done, total) {
+  if (total === 0) {
+    td.setText("\u2014");
+    return;
+  }
+  const bar = td.createSpan({ cls: "vh-bar" });
+  bar.createSpan({ cls: "vh-bar-fill" }).style.width = `${Math.round(done / total * 100)}%`;
+  td.createSpan({ cls: "vh-bar-text", text: `${done}/${total}` });
+}
+function renderSubProgressTable(app, el, rows, sourcePath, showParent) {
+  const today = toYMD(/* @__PURE__ */ new Date());
+  const link = (box, name) => {
+    const a = box.createEl("a", { text: name, cls: "internal-link", attr: { href: name, "data-href": name } });
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      void app.workspace.openLinkText(name, sourcePath);
+    });
+  };
+  const table = el.createEl("table", { cls: "vh-ntable vh-subtable" });
+  const head = table.createTHead().createEl("tr");
+  ["\u30B5\u30D6\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8", "\u9032\u6357\uFF08\u5B8C\u4E86/\u5168\u4F53\uFF09", "\u6B21\u306E\u671F\u9650"].forEach(
+    (h, i) => head.createEl("th", { text: h, cls: i >= 1 ? "vh-ntable-due" : "" })
+  );
+  const tbody = table.createTBody();
+  const parents = [...new Set(rows.map((r) => r.parent))];
+  for (const parent of parents) {
+    const mine = rows.filter((r) => r.parent === parent);
+    if (showParent) {
+      const tr = tbody.createEl("tr", { cls: "vh-sub-parent" });
+      link(tr.createEl("td"), parent);
+      const total = mine.reduce((n, r) => n + r.total, 0);
+      const open2 = mine.reduce((n, r) => n + r.open, 0);
+      progressCell(tr.createEl("td", { cls: "vh-ntable-due" }), total - open2, total);
+      const dues = mine.flatMap((r) => r.nextDue ? [r.nextDue] : []).sort();
+      tr.createEl("td", { text: noBreak(dues[0] ?? ""), cls: "vh-ntable-due" });
+    }
+    for (const r of mine) {
+      const tr = tbody.createEl("tr", { cls: r.done ? "vh-sub-done" : "" });
+      const nameCell = tr.createEl("td", { cls: showParent ? "vh-sub-child" : "" });
+      link(nameCell, r.name);
+      if (r.done) nameCell.createSpan({ text: "\uFF08\u5B8C\u4E86\uFF09" });
+      progressCell(tr.createEl("td", { cls: "vh-ntable-due" }), r.total - r.open, r.total);
+      const due = tr.createEl("td", { cls: "vh-ntable-due" });
+      if (r.nextDue) {
+        due.setText(noBreak(r.nextDue));
+        if (r.nextDue < today) due.addClass("vh-overdue");
+      }
+      if (r.overdue > 0) due.createSpan({ cls: "vh-overdue vh-sub-over", text: `\u8D85\u904E${r.overdue}\u4EF6` });
+    }
+  }
+}
+function renderSubProgress(app, repo, el, ctx, parent) {
+  const heading = el.createDiv();
+  void import_obsidian2.MarkdownRenderer.render(app, `## ${SUB_PROGRESS.view}`, heading, ctx.sourcePath, parent);
+  const body = el.createDiv({ cls: "vh-ntasks" });
+  attachLive(app, body, ctx, () => {
+    body.empty();
+    const rows = repo.subProgressRows();
+    if (rows.length === 0) {
+      body.createDiv({ cls: "vh-sub-line", text: "\u9032\u884C\u4E2D\u306E\u89AA\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u306B\u3001\u30B5\u30D6\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u306F\u3042\u308A\u307E\u305B\u3093" });
+      return;
+    }
+    renderSubProgressTable(app, body, rows, ctx.sourcePath, true);
+  });
+}
+
+// src/ui/modals.ts
+var import_obsidian3 = require("obsidian");
 
 // src/domain/naming.ts
 function sanitizeFileName(s) {
@@ -215,6 +395,28 @@ function choiceLabel(name, parent) {
   if (!parent || name.startsWith(`${parent} - `)) return name;
   return `${parent}/${name}`;
 }
+function subProgress(projects, tasks, today) {
+  const activeParents = new Set(projects.filter((p) => !p.done && !p.parent).map((p) => p.name));
+  const rows = [];
+  for (const c of projects) {
+    if (!c.parent || c.parent === c.name || !activeParents.has(c.parent)) continue;
+    const mine = tasks.filter((t) => t.project === c.name);
+    const open2 = mine.filter((t) => !t.done);
+    const dues = open2.flatMap((t) => t.due ? [t.due] : []).sort();
+    rows.push({
+      parent: c.parent,
+      name: c.name,
+      done: c.done,
+      open: open2.length,
+      total: mine.length,
+      nextDue: dues[0],
+      overdue: dues.filter((d) => d < today).length
+    });
+  }
+  return rows.sort(
+    (a, b) => a.parent.localeCompare(b.parent, "ja") || Number(a.done) - Number(b.done) || a.name.localeCompare(b.name, "ja")
+  );
+}
 
 // src/ui/modals.ts
 var NEW_PROJECT = "\0new-project";
@@ -225,7 +427,7 @@ function resolveDate(mode, custom) {
   if (mode === "custom") return custom || void 0;
   return toYMD(d);
 }
-var FormModal = class extends import_obsidian2.Modal {
+var FormModal = class extends import_obsidian3.Modal {
   constructor(app, repo, spec, onSubmit) {
     super(app);
     this.repo = repo;
@@ -246,7 +448,7 @@ var FormModal = class extends import_obsidian2.Modal {
       let label;
       let newRow;
       const showNewRow = (on) => newRow.settingEl.toggle(on);
-      new import_obsidian2.Setting(contentEl).setName("\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8").addDropdown((dd) => {
+      new import_obsidian3.Setting(contentEl).setName("\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8").addDropdown((dd) => {
         select = dd;
         dd.addOption("", "\u306A\u3057");
         dd.addOption(NEW_PROJECT, "\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u65B0\u898F\u4F5C\u6210");
@@ -260,7 +462,7 @@ var FormModal = class extends import_obsidian2.Modal {
           if (v && label) label.value = this.result.label = "";
         });
       });
-      newRow = new import_obsidian2.Setting(contentEl).setName("\u65B0\u3057\u3044\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u540D").addText((t) => {
+      newRow = new import_obsidian3.Setting(contentEl).setName("\u65B0\u3057\u3044\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u540D").addText((t) => {
         t.setPlaceholder("\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u540D");
         t.onChange((v) => this.result.newProject = v);
       });
@@ -268,7 +470,7 @@ var FormModal = class extends import_obsidian2.Modal {
       if (spec.askLabel) {
         const list = contentEl.createEl("datalist", { attr: { id: "vh-labels" } });
         for (const l of this.repo.listLabels()) list.createEl("option", { value: l });
-        new import_obsidian2.Setting(contentEl).setName("\u30E9\u30D9\u30EB\uFF08\u76F4\u63A5\u5165\u529B\uFF09").addText((t) => {
+        new import_obsidian3.Setting(contentEl).setName("\u30E9\u30D9\u30EB\uFF08\u76F4\u63A5\u5165\u529B\uFF09").addText((t) => {
           label = t.inputEl;
           label.setAttribute("list", list.id);
           t.setPlaceholder("\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u3092\u4F5C\u3089\u306A\u3044\u5206\u985E");
@@ -285,13 +487,13 @@ var FormModal = class extends import_obsidian2.Modal {
       }
     }
     if (spec.askParent && !spec.presetParent) {
-      new import_obsidian2.Setting(contentEl).setName("\u89AA\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\uFF08\u4EFB\u610F\uFF09").setDesc("\u9078\u3076\u3068\u3001\u30D5\u30A1\u30A4\u30EB\u540D\u306F\u300C\u89AA - \u5B50\u300D\u306B\u306A\u308B").addDropdown((dd) => {
+      new import_obsidian3.Setting(contentEl).setName("\u89AA\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\uFF08\u4EFB\u610F\uFF09").setDesc("\u9078\u3076\u3068\u3001\u30D5\u30A1\u30A4\u30EB\u540D\u306F\u300C\u89AA - \u5B50\u300D\u306B\u306A\u308B").addDropdown((dd) => {
         dd.addOption("", "\u306A\u3057");
         for (const name of this.repo.listParentChoices()) dd.addOption(name, name);
         dd.onChange((v) => this.result.parent = v);
       });
     }
-    new import_obsidian2.Setting(contentEl).setName(spec.titleLabel).addText((t) => {
+    new import_obsidian3.Setting(contentEl).setName(spec.titleLabel).addText((t) => {
       t.onChange((v) => this.result.title = v);
       t.inputEl.focus();
       t.inputEl.addEventListener("keydown", (e) => {
@@ -303,7 +505,7 @@ var FormModal = class extends import_obsidian2.Modal {
     });
     if (spec.date) {
       let custom;
-      new import_obsidian2.Setting(contentEl).setName(spec.date.label).addDropdown((dd) => {
+      new import_obsidian3.Setting(contentEl).setName(spec.date.label).addDropdown((dd) => {
         dd.addOption("today", "\u4ECA\u65E5");
         dd.addOption("tomorrow", "\u660E\u65E5");
         dd.addOption("custom", "\u65E5\u4ED8\u3092\u6307\u5B9A");
@@ -322,7 +524,7 @@ var FormModal = class extends import_obsidian2.Modal {
       });
     }
     if (spec.time) {
-      new import_obsidian2.Setting(contentEl).setName("\u958B\u59CB\u30FB\u7D42\u4E86\uFF08\u7A7A\u306A\u3089\u7D42\u65E5\uFF09").addText((t) => {
+      new import_obsidian3.Setting(contentEl).setName("\u958B\u59CB\u30FB\u7D42\u4E86\uFF08\u7A7A\u306A\u3089\u7D42\u65E5\uFF09").addText((t) => {
         t.inputEl.type = "time";
         t.onChange((v) => this.result.start = v || void 0);
       }).addText((t) => {
@@ -331,12 +533,12 @@ var FormModal = class extends import_obsidian2.Modal {
       });
     }
     if (spec.summary) {
-      new import_obsidian2.Setting(contentEl).setName("\u6982\u8981\uFF08\u4E00\u884C\uFF09").addText(
+      new import_obsidian3.Setting(contentEl).setName("\u6982\u8981\uFF08\u4E00\u884C\uFF09").addText(
         (t) => t.onChange((v) => this.result.summary = v)
       );
     }
     this.error = contentEl.createDiv({ cls: "vh-error" });
-    new import_obsidian2.Setting(contentEl).addButton(
+    new import_obsidian3.Setting(contentEl).addButton(
       (b) => b.setButtonText("\u4F5C\u6210").setCta().onClick(() => void this.submit())
     );
   }
@@ -356,7 +558,7 @@ var FormModal = class extends import_obsidian2.Modal {
       }
     }
     if (this.spec.warnDuplicateNote && !this.creating && this.repo.noteExists(this.result.project, this.result.title.trim())) {
-      const where = this.result.project ? `400-Notes/${this.result.project}` : "400-Notes/_Inbox";
+      const where = this.result.project ? this.repo.findProjectNotesFolder(this.result.project) : "400-Notes/_Inbox";
       this.error.setText(`\u540C\u3058\u540D\u524D\u306E\u30CE\u30FC\u30C8\u304C\u3059\u3067\u306B\u3042\u308A\u307E\u3059: ${where}/${this.result.title.trim()}.md`);
       return;
     }
@@ -407,7 +609,7 @@ function openAddScheduleModal(app, repo, presetProject) {
         start: r.start,
         end: r.end
       });
-      new import_obsidian2.Notice(`\u4E88\u5B9A\u3092\u8FFD\u52A0\u3057\u307E\u3057\u305F: ${r.title}`);
+      new import_obsidian3.Notice(`\u4E88\u5B9A\u3092\u8FFD\u52A0\u3057\u307E\u3057\u305F: ${r.title}`);
       await app.workspace.getLeaf(false).openFile(file);
     }
   ).open();
@@ -428,7 +630,7 @@ function openAddTaskModal(app, repo, presetProject) {
       const project = await ensureProject(repo, r);
       if (project === null) return;
       const file = await repo.createTask({ project, label: r.label, title: r.title, due: r.date });
-      new import_obsidian2.Notice(`\u30BF\u30B9\u30AF\u3092\u8FFD\u52A0\u3057\u307E\u3057\u305F: ${r.title}`);
+      new import_obsidian3.Notice(`\u30BF\u30B9\u30AF\u3092\u8FFD\u52A0\u3057\u307E\u3057\u305F: ${r.title}`);
       await app.workspace.getLeaf(false).openFile(file);
     }
   ).open();
@@ -467,14 +669,14 @@ function openAddProjectModal(app, repo, presetParent) {
 }
 function confirmModal(app, message, okText) {
   return new Promise((resolve) => {
-    class ConfirmModal extends import_obsidian2.Modal {
+    class ConfirmModal extends import_obsidian3.Modal {
       constructor() {
         super(...arguments);
         this.answered = false;
       }
       onOpen() {
         this.contentEl.createEl("p", { text: message });
-        new import_obsidian2.Setting(this.contentEl).addButton((b) => b.setButtonText("\u30AD\u30E3\u30F3\u30BB\u30EB").onClick(() => this.close())).addButton(
+        new import_obsidian3.Setting(this.contentEl).addButton((b) => b.setButtonText("\u30AD\u30E3\u30F3\u30BB\u30EB").onClick(() => this.close())).addButton(
           (b) => b.setButtonText(okText).setWarning().onClick(() => {
             this.answered = true;
             this.close();
@@ -493,7 +695,7 @@ function confirmModal(app, message, okText) {
 // src/ui/add-block.ts
 function renderAddBlock(app, repo, el, ctx) {
   const file = app.vault.getAbstractFileByPath(ctx.sourcePath);
-  const currentPath = () => file instanceof import_obsidian3.TFile ? file.path : ctx.sourcePath;
+  const currentPath = () => file instanceof import_obsidian4.TFile ? file.path : ctx.sourcePath;
   attachLive(app, el, ctx, () => {
     el.empty();
     const path = currentPath();
@@ -534,14 +736,20 @@ function renderAddBlock(app, repo, el, ctx) {
       line.createSpan({ text: "\u89AA\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8: " });
       link(line, parent);
     }
-    const subs = project ? repo.subprojects(project) : [];
-    if (subs.length > 0) {
-      const line = el.createDiv({ cls: "vh-sub-line" });
-      line.createSpan({ text: "\u30B5\u30D6\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8: " });
-      subs.forEach((s, i) => {
-        if (i > 0) line.createSpan({ text: "\u3001" });
-        link(line, s.name, s.done ? "\uFF08\u5B8C\u4E86\uFF09" : "");
-      });
+    const rows = project ? repo.subProgressRows().filter((r) => r.parent === project) : [];
+    if (rows.length > 0) {
+      el.createDiv({ cls: "vh-sub-line", text: "\u30B5\u30D6\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8" });
+      renderSubProgressTable(app, el, rows, path, false);
+    } else if (project) {
+      const subs = repo.subprojects(project);
+      if (subs.length > 0) {
+        const line = el.createDiv({ cls: "vh-sub-line" });
+        line.createSpan({ text: "\u30B5\u30D6\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8: " });
+        subs.forEach((s, i) => {
+          if (i > 0) line.createSpan({ text: "\u3001" });
+          link(line, s.name, s.done ? "\uFF08\u5B8C\u4E86\uFF09" : "");
+        });
+      }
     }
   });
   async function completeProject(homePath, name) {
@@ -559,7 +767,7 @@ function renderAddBlock(app, repo, el, ctx) {
 }
 
 // src/ui/calendar-block.ts
-var import_obsidian5 = require("obsidian");
+var import_obsidian6 = require("obsidian");
 
 // src/domain/query.ts
 var str = (v) => typeof v === "string" ? v : "";
@@ -567,7 +775,7 @@ function validYMD(v) {
   const s = str(v);
   return s && parseYMD(s) ? s : void 0;
 }
-function parseItem(path, fm) {
+function parseItem2(path, fm) {
   const base = path.split("/").pop().replace(/\.md$/, "");
   const title = str(fm.title) || base;
   const project = projectName(fm.project);
@@ -651,10 +859,10 @@ function notesOnDate(notes, date) {
 }
 
 // src/ui/day-block.ts
-var import_obsidian4 = require("obsidian");
+var import_obsidian5 = require("obsidian");
 function fileAt(app, path) {
   const f = app.vault.getAbstractFileByPath(path);
-  return f instanceof import_obsidian4.TFile ? f : null;
+  return f instanceof import_obsidian5.TFile ? f : null;
 }
 function open(app, file) {
   if (file) void app.workspace.getLeaf(false).openFile(file);
@@ -701,7 +909,7 @@ function renderDayBlock(app, _repo, el, ctx) {
     return;
   }
   el.addClass("vh-embed");
-  const child = new import_obsidian4.MarkdownRenderChild(el);
+  const child = new import_obsidian5.MarkdownRenderChild(el);
   ctx.addChild(child);
   const md = [
     "## \u4E88\u5B9A",
@@ -711,7 +919,7 @@ function renderDayBlock(app, _repo, el, ctx) {
     "![[daily-tasks.base#\u30BF\u30B9\u30AF]]",
     ""
   ].join("\n");
-  void import_obsidian4.MarkdownRenderer.render(app, md, el, ctx.sourcePath, child);
+  void import_obsidian5.MarkdownRenderer.render(app, md, el, ctx.sourcePath, child);
 }
 
 // src/ui/calendar-block.ts
@@ -721,7 +929,7 @@ function dayLabel(date) {
   const wd = WEEKDAYS[d.getDay()];
   return `${d.getMonth() + 1}\u6708${d.getDate()}\u65E5\uFF08${wd}\uFF09`;
 }
-function renderCalendarBlock(app, repo, el, ctx) {
+function renderCalendarBlock(app, repo, el, ctx, parts = ALL_CALENDAR_PARTS) {
   const now = /* @__PURE__ */ new Date();
   let year = now.getFullYear();
   let month = now.getMonth() + 1;
@@ -773,17 +981,20 @@ function renderCalendarBlock(app, repo, el, ctx) {
         });
       }
     }
+    if (!parts.daily && !parts.notes && !parts.schedule && !parts.tasks) return;
     const list = root.createDiv({ cls: "vh-daylist" });
     const heading = list.createDiv({ cls: "vh-dayhead" });
     heading.createSpan({ text: dayLabel(selected) });
     const dailyFile = repo.findDaily(selected);
-    if (dailyFile instanceof import_obsidian5.TFile) {
+    if (parts.daily && dailyFile instanceof import_obsidian6.TFile) {
       const link = heading.createEl("a", { cls: "vh-link", text: "\u30C7\u30A4\u30EA\u30FC\u3092\u958B\u304F" });
       link.addEventListener("click", () => void app.workspace.getLeaf(false).openFile(dailyFile));
     }
-    const { schedules, tasks } = itemsOnDate(items, selected);
-    const dayNotes = notesOnDate(notes, selected);
-    if (dailyFile instanceof import_obsidian5.TFile) {
+    const day = itemsOnDate(items, selected);
+    const schedules = parts.schedule ? day.schedules : [];
+    const tasks = parts.tasks ? day.tasks : [];
+    const dayNotes = parts.notes ? notesOnDate(notes, selected) : [];
+    if (parts.daily && dailyFile instanceof import_obsidian6.TFile) {
       list.createDiv({ cls: "vh-label vh-label-daily", text: "\u30C7\u30A4\u30EA\u30FC" });
       const row = list.createDiv({ cls: "vh-row" });
       row.createSpan({ cls: "vh-dotslot" }).createSpan({ cls: "vh-marker vh-marker-daily" });
@@ -798,13 +1009,13 @@ function renderCalendarBlock(app, repo, el, ctx) {
         const file = app.vault.getAbstractFileByPath(n.path);
         const title = row.createSpan({ cls: "vh-title", text: n.title });
         title.addEventListener("click", () => {
-          if (file instanceof import_obsidian5.TFile) void app.workspace.getLeaf(false).openFile(file);
+          if (file instanceof import_obsidian6.TFile) void app.workspace.getLeaf(false).openFile(file);
         });
         if (n.project) row.createSpan({ cls: "vh-project", text: n.project });
       }
     }
     renderRows(app, repo, list, schedules, tasks, "");
-    if (!dailyFile && dayNotes.length === 0 && schedules.length === 0 && tasks.length === 0) {
+    if (!(parts.daily && dailyFile) && dayNotes.length === 0 && schedules.length === 0 && tasks.length === 0) {
       list.createDiv({ cls: "vh-empty", text: "\u4E88\u5B9A\u30FB\u30BF\u30B9\u30AF\u306F\u3042\u308A\u307E\u305B\u3093" });
     }
   };
@@ -813,7 +1024,7 @@ function renderCalendarBlock(app, repo, el, ctx) {
 
 // src/ui/checkbox-cycle.ts
 var import_view = require("@codemirror/view");
-var import_obsidian6 = require("obsidian");
+var import_obsidian7 = require("obsidian");
 
 // src/domain/notetasks.ts
 var TASK_LINE = /^\s*(?:[-*+]|\d+[.)])\s+\[(.)\]\s+(.*)$/;
@@ -902,7 +1113,7 @@ function registerCheckboxCycle(plugin) {
     if (mark !== "x" && mark !== "X") return;
     const section = info.ctx.getSectionInfo(info.el);
     const file = app.vault.getAbstractFileByPath(info.ctx.sourcePath);
-    if (!section || !(file instanceof import_obsidian6.TFile)) return;
+    if (!section || !(file instanceof import_obsidian7.TFile)) return;
     const at = section.lineStart + offset(box);
     const expected = section.text.split(/\r?\n/)[at];
     if (expected === void 0 || cancelLine(expected) === null) return;
@@ -921,66 +1132,10 @@ function registerCheckboxCycle(plugin) {
 }
 
 // src/ui/home-block.ts
-var import_obsidian8 = require("obsidian");
-
-// src/domain/home-options.ts
-var NOTE_TASKS_BASE = "@notes";
-var NOTE_TASKS = { base: NOTE_TASKS_BASE, view: "\u30CE\u30FC\u30C8\u5185\u306E\u30BF\u30B9\u30AF" };
-var DEFAULT_TASKS = [
-  { base: "tasks-home", view: "\u671F\u9650\u8D85\u904E" },
-  { base: "tasks-home", view: "\u4ECA\u65E5" },
-  { base: "tasks-home", view: "\u3053\u308C\u304B\u3089" },
-  { base: "tasks-home", view: "\u671F\u9650\u306A\u3057" },
-  NOTE_TASKS
-];
-var DEFAULT_PROJECTS = [
-  { base: "projects-active", view: "\u9032\u884C\u4E2D\u306E\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8" }
-];
-var ALIASES = {
-  overdue: DEFAULT_TASKS[0],
-  today: DEFAULT_TASKS[1],
-  upcoming: DEFAULT_TASKS[2],
-  none: DEFAULT_TASKS[3],
-  "note-tasks": NOTE_TASKS,
-  all: { base: "tasks-all", view: "\u5168\u3066" },
-  "all-incomplete": { base: "tasks-all", view: "\u672A\u5B8C\u4E86" },
-  "all-incomplate": { base: "tasks-all", view: "\u672A\u5B8C\u4E86" }
-  // 綴りの揺れを許す
-};
-function parseRefs(value, fallback, allowOn) {
-  const out = [];
-  const same = (a, b) => a.base === b.base && a.view === b.view;
-  let any = false;
-  for (const raw of value.split(/[,、]/)) {
-    const entry = raw.trim();
-    if (!entry) continue;
-    any = true;
-    const key = entry.toLowerCase();
-    if (key === "off") return [];
-    if (allowOn && key === "on") {
-      for (const r of fallback) if (!out.some((o) => same(o, r))) out.push(r);
-      continue;
-    }
-    const hash = entry.indexOf("#");
-    const ref = hash >= 0 ? { base: entry.slice(0, hash).trim().replace(/\.base$/i, ""), view: entry.slice(hash + 1).trim() } : ALIASES[key] ?? { base: entry.replace(/\.base$/i, ""), view: "" };
-    if (!out.some((o) => same(o, ref))) out.push(ref);
-  }
-  return any ? out : [...fallback];
-}
-function parseHomeOptions(source) {
-  let tasks = [...DEFAULT_TASKS];
-  let projects = [...DEFAULT_PROJECTS];
-  for (const line of source.split(/\r?\n/)) {
-    const m = /^\s*(tasks|projects)\s*[:：]\s*(.*)$/i.exec(line);
-    if (!m) continue;
-    if (m[1].toLowerCase() === "tasks") tasks = parseRefs(m[2], DEFAULT_TASKS, false);
-    else projects = parseRefs(m[2], DEFAULT_PROJECTS, true);
-  }
-  return { tasks, projects };
-}
+var import_obsidian9 = require("obsidian");
 
 // src/ui/note-tasks-block.ts
-var import_obsidian7 = require("obsidian");
+var import_obsidian8 = require("obsidian");
 
 // src/domain/column-widths.ts
 var DEFAULT_WIDTHS = [55, 30, 15];
@@ -1035,7 +1190,7 @@ function resizableColumns(table, colgroup, headers, store) {
 // src/ui/note-tasks-block.ts
 function renderNoteTasks(app, repo, el, ctx, parent, widths) {
   const heading = el.createDiv();
-  void import_obsidian7.MarkdownRenderer.render(app, `## ${NOTE_TASKS.view}`, heading, ctx.sourcePath, parent);
+  void import_obsidian8.MarkdownRenderer.render(app, `## ${NOTE_TASKS.view}`, heading, ctx.sourcePath, parent);
   const body = el.createDiv({ cls: "vh-ntasks" });
   const render = async () => {
     const rows = await repo.loadNoteTasks();
@@ -1045,7 +1200,7 @@ function renderNoteTasks(app, repo, el, ctx, parent, widths) {
     const head = table.createTHead().createEl("tr");
     const nameHead = head.createEl("th", { text: "\u30BF\u30B9\u30AF\u540D" });
     head.createEl("th", { cls: "vh-ntable-due", text: "\u671F\u9650" });
-    if (!import_obsidian7.Platform.isMobile) {
+    if (!import_obsidian8.Platform.isMobile) {
       table.addClass("vh-resizable");
       const colgroup = table.createEl("colgroup");
       resizableColumns(table, colgroup, [nameHead, head.children[1]], widths);
@@ -1054,14 +1209,14 @@ function renderNoteTasks(app, repo, el, ctx, parent, widths) {
     for (const r of rows) {
       const tr = tbody.createEl("tr");
       const file = app.vault.getAbstractFileByPath(r.filePath);
-      const fileName = file instanceof import_obsidian7.TFile ? file.basename : r.filePath;
-      const project = file instanceof import_obsidian7.TFile ? projectName(app.metadataCache.getFileCache(file)?.frontmatter?.project) : "";
+      const fileName = file instanceof import_obsidian8.TFile ? file.basename : r.filePath;
+      const project = file instanceof import_obsidian8.TFile ? projectName(app.metadataCache.getFileCache(file)?.frontmatter?.project) : "";
       const nameCell = tr.createEl("td", { cls: "vh-ntable-title" });
       const box = nameCell.createEl("input", { type: "checkbox", cls: "vh-check" });
       box.addEventListener("change", () => void repo.setNoteTaskDone(r, box.checked));
       const link = nameCell.createEl("a", { cls: "vh-link", text: r.title || "\uFF08\u672C\u6587\u306A\u3057\uFF09" });
       link.addEventListener("click", () => {
-        if (file instanceof import_obsidian7.TFile) void app.workspace.getLeaf(false).openFile(file, { eState: { line: r.line } });
+        if (file instanceof import_obsidian8.TFile) void app.workspace.getLeaf(false).openFile(file, { eState: { line: r.line } });
       });
       nameCell.createDiv({ cls: "vh-ntable-sub", text: project ? `${fileName} ${project}` : fileName });
       const dueCell = tr.createEl("td", { cls: "vh-ntable-due" });
@@ -1075,20 +1230,23 @@ function renderNoteTasks(app, repo, el, ctx, parent, widths) {
 }
 
 // src/ui/home-block.ts
-async function checkRef(app, ref, sourcePath) {
-  if (!ref.view) return `\u300C${ref.base}\u300D\u306F\u300CBase\u540D#\u30D3\u30E5\u30FC\u540D\u300D\u306E\u5F62\u3067\u66F8\u3044\u3066\u304F\u3060\u3055\u3044`;
+async function resolveRef(app, ref, sourcePath) {
   const file = app.metadataCache.getFirstLinkpathDest(`${ref.base}.base`, sourcePath);
-  if (!file) return `Base\u300C${ref.base}\u300D\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093`;
+  if (!file) return { problem: `Base\u300C${ref.base}\u300D\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093` };
   try {
-    const yaml = (0, import_obsidian8.parseYaml)(await app.vault.cachedRead(file));
+    const yaml = (0, import_obsidian9.parseYaml)(await app.vault.cachedRead(file));
     const names = (yaml?.views ?? []).map((v) => v.name);
+    if (!ref.view) {
+      const first = names.find((n) => !!n);
+      return first ? { ref: { base: ref.base, view: first } } : { problem: `Base\u300C${ref.base}\u300D\u306B\u30D3\u30E5\u30FC\u304C\u3042\u308A\u307E\u305B\u3093` };
+    }
     if (!names.includes(ref.view)) {
-      return `\u300C${ref.base}\u300D\u306B\u30D3\u30E5\u30FC\u300C${ref.view}\u300D\u304C\u3042\u308A\u307E\u305B\u3093\uFF08\u3042\u308B\u30D3\u30E5\u30FC: ${names.join("\u3001") || "\u306A\u3057"}\uFF09`;
+      return { problem: `\u300C${ref.base}\u300D\u306B\u30D3\u30E5\u30FC\u300C${ref.view}\u300D\u304C\u3042\u308A\u307E\u305B\u3093\uFF08\u3042\u308B\u30D3\u30E5\u30FC: ${names.join("\u3001") || "\u306A\u3057"}\uFF09` };
     }
   } catch {
-    return `Base\u300C${ref.base}\u300D\u3092\u8AAD\u3081\u307E\u305B\u3093\u3067\u3057\u305F`;
+    return { problem: `Base\u300C${ref.base}\u300D\u3092\u8AAD\u3081\u307E\u305B\u3093\u3067\u3057\u305F` };
   }
-  return null;
+  return { ref };
 }
 function renderHomeBlock(app, repo, el, ctx, source = "", widths) {
   const options = parseHomeOptions(source);
@@ -1098,34 +1256,52 @@ function renderHomeBlock(app, repo, el, ctx, source = "", widths) {
   add("\uFF0B \u30BF\u30B9\u30AF", () => openAddTaskModal(app, repo));
   add("\uFF0B \u30CE\u30FC\u30C8", () => openAddNoteModal(app, repo));
   add("\uFF0B \u30D7\u30ED\u30B8\u30A7\u30AF\u30C8", () => openAddProjectModal(app, repo));
-  const cols = el.createDiv({ cls: "vh-root" }).createDiv({ cls: "vh-cols" });
-  const left = cols.createDiv({ cls: "vh-col vh-col-left" });
-  const right = cols.createDiv({ cls: "vh-col vh-col-right" });
-  renderCalendarBlock(app, repo, left, ctx);
-  const child = new import_obsidian8.MarkdownRenderChild(right);
+  const root = el.createDiv({ cls: "vh-root" });
+  const child = new import_obsidian9.MarkdownRenderChild(root);
   ctx.addChild(child);
-  for (const ref of [...options.tasks, ...options.projects]) {
-    const slot = right.createDiv({ cls: "vh-embed" });
-    if (ref.base === NOTE_TASKS_BASE) {
-      renderNoteTasks(app, repo, slot, ctx, child, widths);
-      continue;
-    }
-    void (async () => {
-      const problem = await checkRef(app, ref, ctx.sourcePath);
-      if (problem) {
-        slot.createDiv({ cls: "vh-error", text: problem });
-        return;
-      }
-      const md = `## ${ref.view}
-![[${ref.base}.base#${ref.view}]]
-`;
-      await import_obsidian8.MarkdownRenderer.render(app, md, slot, ctx.sourcePath, child);
-    })();
+  for (const row of homeLayout(options)) {
+    const cols = root.createDiv({ cls: "vh-cols" });
+    cols.style.setProperty("--vh-n", String(row.length));
+    row.forEach((items, i) => {
+      const col = cols.createDiv({ cls: `vh-col ${i === 0 ? "vh-col-left" : "vh-col-right"}` });
+      for (const item of items) renderItem(app, repo, col, ctx, child, item, widths);
+    });
   }
+}
+function renderItem(app, repo, col, ctx, child, item, widths) {
+  if (item.kind === "calendar") {
+    renderCalendarBlock(app, repo, col.createDiv({ cls: "vh-embed" }), ctx, item.parts);
+    return;
+  }
+  const slot = col.createDiv({ cls: "vh-embed" });
+  if (item.kind === "error") {
+    slot.createDiv({ cls: "vh-error", text: item.text });
+    return;
+  }
+  const ref = item.ref;
+  if (ref.base === NOTE_TASKS_BASE) {
+    renderNoteTasks(app, repo, slot, ctx, child, widths);
+    return;
+  }
+  if (ref.base === SUB_PROGRESS_BASE) {
+    renderSubProgress(app, repo, slot, ctx, child);
+    return;
+  }
+  void (async () => {
+    const r = await resolveRef(app, ref, ctx.sourcePath);
+    if ("problem" in r) {
+      slot.createDiv({ cls: "vh-error", text: r.problem });
+      return;
+    }
+    const md = `## ${r.ref.view}
+![[${r.ref.base}.base#${r.ref.view}]]
+`;
+    await import_obsidian9.MarkdownRenderer.render(app, md, slot, ctx.sourcePath, child);
+  })();
 }
 
 // src/ui/memo-block.ts
-var import_obsidian9 = require("obsidian");
+var import_obsidian10 = require("obsidian");
 
 // src/domain/memo.ts
 var MEMO = /(^|\s)#memo(?:\/([^\s#]+))?(?=\s|$)/i;
@@ -1230,7 +1406,7 @@ function renderMemoBlock(app, repo, el, ctx, source, widths) {
     }
   };
   const drawTable = (parent, items) => {
-    const phone = import_obsidian9.Platform.isPhone;
+    const phone = import_obsidian10.Platform.isPhone;
     const table = parent.createEl("table", { cls: "vh-mtable" });
     const colgroup = table.createEl("colgroup");
     colgroup.createEl("col", { cls: "vh-mcheck" });
@@ -1247,13 +1423,13 @@ function renderMemoBlock(app, repo, el, ctx, source, widths) {
       box.addEventListener("change", () => void repo.setMemoDone(r, box.checked));
       const file = app.vault.getAbstractFileByPath(r.filePath);
       const open2 = () => {
-        if (file instanceof import_obsidian9.TFile) void app.workspace.getLeaf(false).openFile(file, { eState: { line: r.line } });
+        if (file instanceof import_obsidian10.TFile) void app.workspace.getLeaf(false).openFile(file, { eState: { line: r.line } });
       };
       const link = tr.createEl("td").createEl("a", { cls: "vh-link", text: r.text || "\uFF08\u672C\u6587\u306A\u3057\uFF09" });
       if (r.done) link.addClass("vh-done");
       link.addEventListener("click", open2);
       if (phone) continue;
-      tr.createEl("td", { text: file instanceof import_obsidian9.TFile ? file.basename : r.filePath });
+      tr.createEl("td", { text: file instanceof import_obsidian10.TFile ? file.basename : r.filePath });
       tr.createEl("td", { cls: "vh-mdate", text: r.date.slice(5).replace("-", "/") });
     }
   };
@@ -1303,7 +1479,7 @@ function renderMemoBlock(app, repo, el, ctx, source, widths) {
 }
 
 // src/vault/repository.ts
-var import_obsidian10 = require("obsidian");
+var import_obsidian11 = require("obsidian");
 
 // src/domain/archive.ts
 var inFolder = (path, folder) => path.startsWith(`${folder}/`);
@@ -1337,6 +1513,32 @@ function projectArchiveTarget(homePath, status, end, today) {
     };
   }
   return null;
+}
+
+// src/domain/rename.ts
+function notesFolderMove(oldHomePath, newHomePath) {
+  const o = projectOf(oldHomePath);
+  const n = projectOf(newHomePath);
+  if (!o || !n || o.name === n.name || o.archived !== n.archived) return null;
+  const from = projectNotesFolder(oldHomePath);
+  const to = projectNotesFolder(newHomePath);
+  return from && to ? { from, to } : null;
+}
+function childRenames(oldName, newName, projectNames) {
+  const prefix = `${oldName} - `;
+  return projectNames.filter((n) => n.startsWith(prefix) && n.length > prefix.length).map((n) => ({ from: n, to: `${newName} - ${n.slice(prefix.length)}` }));
+}
+function shortChildName(parent, name) {
+  const prefix = `${parent} - `;
+  return name.startsWith(prefix) && name.length > prefix.length ? name.slice(prefix.length) : name;
+}
+function childNotesFolder(parentFolder, parent, name) {
+  return `${parentFolder}/${shortChildName(parent, name)}`;
+}
+function childFolderMove(parentFolder, parent, oldName, newName) {
+  const from = childNotesFolder(parentFolder, parent, oldName);
+  const to = childNotesFolder(parentFolder, parent, newName);
+  return from === to ? null : { from, to };
 }
 
 // src/domain/template.ts
@@ -1374,6 +1576,8 @@ var DEFAULT_PROJECT_IMG = "999-System/Attachments/PJ_Logo/none.png";
 var Repository = class {
   constructor(app) {
     this.app = app;
+    /** プラグインが自分で改名した子のHOME(その改名では、追従の処理をしない)。 */
+    this.skipRename = /* @__PURE__ */ new Set();
     this.syncing = /* @__PURE__ */ new Set();
   }
   loadItems() {
@@ -1383,7 +1587,7 @@ var Repository = class {
       if (!f.path.startsWith(prefix)) continue;
       const fm = this.app.metadataCache.getFileCache(f)?.frontmatter;
       if (!fm) continue;
-      const item = parseItem(f.path, fm);
+      const item = parseItem2(f.path, fm);
       if (item) items.push(item);
     }
     return items;
@@ -1435,7 +1639,7 @@ var Repository = class {
   /** プロジェクトの HOME の親プロジェクトの名前。なければ空。 */
   getParent(path) {
     const f = this.app.vault.getAbstractFileByPath(path);
-    if (!(f instanceof import_obsidian10.TFile) || !isProjectHome(path)) return "";
+    if (!(f instanceof import_obsidian11.TFile) || !isProjectHome(path)) return "";
     return projectName(this.app.metadataCache.getFileCache(f)?.frontmatter?.parent);
   }
   /** 進行中のサブプロジェクトの名前。 */
@@ -1445,6 +1649,17 @@ var Repository = class {
   /** サブプロジェクト(進行中・完了)の名前。 */
   subprojects(parent) {
     return this.projectInfos().filter((x) => x.info.parent === parent && x.info.name !== parent).map((x) => ({ name: x.info.name, path: x.file.path, done: x.info.done })).sort((a, b) => Number(a.done) - Number(b.done) || a.name.localeCompare(b.name, "ja"));
+  }
+  /** 進行中の親ごとの、子の進捗(未完了・総数・次の期限)。 */
+  subProgressRows() {
+    const tasks = this.loadItems().flatMap(
+      (i) => i.kind === "task" ? [{ project: i.project, done: i.done, due: i.due }] : []
+    );
+    return subProgress(
+      this.projectInfos().map((x) => x.info),
+      tasks,
+      toYMD(/* @__PURE__ */ new Date())
+    );
   }
   /**
    * 親のHOMEに、進行中の子の数(sub_active)と総数(sub_total)を書く。Baseで列に出すため。
@@ -1529,7 +1744,7 @@ var Repository = class {
   }
   /** 同じ場所に同じ名前のノートがすでにあるか(ノート追加画面の警告に使う)。 */
   noteExists(project, title) {
-    const path = (0, import_obsidian10.normalizePath)(`${this.noteFolder(project)}/${noteFileName(title)}`);
+    const path = (0, import_obsidian11.normalizePath)(`${this.noteFolder(project)}/${noteFileName(title)}`);
     return this.app.vault.getAbstractFileByPath(path) !== null;
   }
   async createNote(i) {
@@ -1556,10 +1771,10 @@ var Repository = class {
   async createProject(i) {
     const name = i.parent ? childProjectName(i.parent, i.name) : sanitizeFileName(i.name);
     if (this.app.vault.getMarkdownFiles().some((f) => f.basename === name)) {
-      new import_obsidian10.Notice(`\u300C${name}\u300D\u3068\u540C\u3058\u540D\u524D\u306E\u30CE\u30FC\u30C8\u304C\u3059\u3067\u306B\u3042\u308A\u307E\u3059\u3002\u5225\u306E\u540D\u524D\u306B\u3057\u3066\u304F\u3060\u3055\u3044`);
+      new import_obsidian11.Notice(`\u300C${name}\u300D\u3068\u540C\u3058\u540D\u524D\u306E\u30CE\u30FC\u30C8\u304C\u3059\u3067\u306B\u3042\u308A\u307E\u3059\u3002\u5225\u306E\u540D\u524D\u306B\u3057\u3066\u304F\u3060\u3055\u3044`);
       return null;
     }
-    await this.ensureFolder(`${FOLDERS.notes}/${name}`);
+    await this.ensureFolder(i.parent ? childNotesFolder(this.findProjectNotesFolder(i.parent), i.parent, name) : `${FOLDERS.notes}/${name}`);
     const content = await this.templateContent("project", {
       title: name,
       name,
@@ -1576,18 +1791,53 @@ var Repository = class {
     });
     return file;
   }
+  /**
+   * プロジェクトのHOMEの名前が変わったら、ノートのフォルダも合わせる。
+   * - 単独・親: フォルダを同じ名前に(子のフォルダは中に入っているので一緒に動く)。親なら「旧 - 子」の子のHOMEも「新 - 子」に。
+   * - 子: 親のフォルダの中の、短い名前のフォルダを改名する。
+   * 行き先に同じ名前があれば、通知して、そこだけ動かさない。
+   */
+  async followRename(file, oldPath) {
+    if (this.skipRename.delete(file.path)) return;
+    const o = projectOf(oldPath);
+    const n = projectOf(file.path);
+    if (!o || !n || o.name === n.name || o.archived !== n.archived) return;
+    const parent = this.parentOf(file);
+    if (parent) {
+      const parentHome = this.findHome(parent);
+      const parentFolder = (parentHome && projectNotesFolder(parentHome.path)) ?? `${FOLDERS.notes}/${parent}`;
+      const move2 = childFolderMove(parentFolder, parent, o.name, n.name);
+      if (move2) await this.moveFolder(move2.from, move2.to);
+      return;
+    }
+    const move = notesFolderMove(oldPath, file.path);
+    if (move) await this.moveFolder(move.from, move.to);
+    const homes = this.projectInfos().map((x) => x.file);
+    for (const c of childRenames(o.name, n.name, homes.map((h) => h.basename))) {
+      const child = homes.find((h) => h.basename === c.from);
+      if (!child) continue;
+      const dir = child.path.slice(0, child.path.lastIndexOf("/"));
+      const to = (0, import_obsidian11.normalizePath)(`${dir}/${c.to}.md`);
+      if (this.app.vault.getAbstractFileByPath(to) || homes.some((h) => h.basename === c.to)) {
+        new import_obsidian11.Notice(`\u30B5\u30D6\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u300C${c.from}\u300D\u3092\u6539\u540D\u3067\u304D\u307E\u305B\u3093\uFF08\u300C${c.to}\u300D\u304C\u3059\u3067\u306B\u3042\u308A\u307E\u3059\uFF09`);
+        continue;
+      }
+      this.skipRename.add(to);
+      await this.app.fileManager.renameFile(child, to);
+    }
+  }
   /** プロジェクトの HOME の status。プロジェクトの HOME でなければ undefined。 */
   getProjectStatus(path) {
     if (!isProjectHome(path)) return void 0;
     const f = this.app.vault.getAbstractFileByPath(path);
-    if (!(f instanceof import_obsidian10.TFile)) return void 0;
+    if (!(f instanceof import_obsidian11.TFile)) return void 0;
     const status = this.app.metadataCache.getFileCache(f)?.frontmatter?.status;
     return status === "done" ? "done" : "active";
   }
   /** 完了: status=done と end=今日。再開: status=active と end を消す。 */
   async setProjectStatus(path, status) {
     const f = this.app.vault.getAbstractFileByPath(path);
-    if (!(f instanceof import_obsidian10.TFile)) return;
+    if (!(f instanceof import_obsidian11.TFile)) return;
     await this.app.fileManager.processFrontMatter(f, (fm) => {
       fm.status = status;
       if (status === "done") fm.end = toYMD(/* @__PURE__ */ new Date());
@@ -1597,9 +1847,9 @@ var Repository = class {
   async openOrCreateDaily(date) {
     const [y, m] = date.split("-");
     const folder = `${FOLDERS.daily}/${y}/${m}`;
-    const path = (0, import_obsidian10.normalizePath)(`${folder}/${date}.md`);
+    const path = (0, import_obsidian11.normalizePath)(`${folder}/${date}.md`);
     const existing = this.app.vault.getAbstractFileByPath(path);
-    if (existing instanceof import_obsidian10.TFile) return existing;
+    if (existing instanceof import_obsidian11.TFile) return existing;
     await this.ensureFolder(folder);
     const content = await this.templateContent("daily", { title: date, date });
     const file = await this.app.vault.create(path, content);
@@ -1639,9 +1889,9 @@ var Repository = class {
       await this.ensureFolder(target);
       const name = uniqueName(
         file.name,
-        (n) => this.app.vault.getAbstractFileByPath((0, import_obsidian10.normalizePath)(`${target}/${n}`)) !== null
+        (n) => this.app.vault.getAbstractFileByPath((0, import_obsidian11.normalizePath)(`${target}/${n}`)) !== null
       );
-      await this.app.fileManager.renameFile(file, (0, import_obsidian10.normalizePath)(`${target}/${name}`));
+      await this.app.fileManager.renameFile(file, (0, import_obsidian11.normalizePath)(`${target}/${name}`));
     } finally {
       this.syncing.delete(file.path);
     }
@@ -1653,10 +1903,40 @@ var Repository = class {
   /** プロジェクトのノートを置くフォルダ(進行中でもアーカイブ済みでも)。なければ進行中の場所。 */
   findProjectNotesFolder(name) {
     const safe = sanitizeFileName(name);
-    for (const f of this.app.vault.getMarkdownFiles()) {
-      if (isProjectHome(f.path) && f.basename === safe) return projectNotesFolder(f.path) ?? `${FOLDERS.notes}/${safe}`;
+    const home = this.findHome(safe);
+    return (home && this.notesFolderFor(home)) ?? `${FOLDERS.notes}/${safe}`;
+  }
+  /** 名前のプロジェクトのHOME(進行中・アーカイブ済みとも)。なければ null。 */
+  findHome(name) {
+    return this.app.vault.getMarkdownFiles().find((f) => isProjectHome(f.path) && f.basename === name) ?? null;
+  }
+  /** プロジェクトのHOMEの `parent`(自分自身は親にしない)。なければ空。 */
+  parentOf(file) {
+    const parent = projectName(this.app.metadataCache.getFileCache(file)?.frontmatter?.parent);
+    return parent && parent !== file.basename ? parent : "";
+  }
+  /**
+   * ノートのフォルダ。単独のプロジェクトと親は 400-Notes/<名前>(完了後は 400-Notes/_Archives/<年>/<名前>)。
+   * 子は、親のノートのフォルダの中の、短い名前のフォルダ(完了しても、親と一緒に動く)。
+   */
+  notesFolderFor(home) {
+    const own = projectNotesFolder(home.path);
+    const parent = this.parentOf(home);
+    if (!own || !parent) return own;
+    const parentHome = this.findHome(parent);
+    const parentFolder = (parentHome && projectNotesFolder(parentHome.path)) ?? `${FOLDERS.notes}/${parent}`;
+    return childNotesFolder(parentFolder, parent, home.basename);
+  }
+  /** フォルダを動かす。行き先に同じ名前があれば通知して動かさない。 */
+  async moveFolder(from, to) {
+    const folder = this.app.vault.getAbstractFileByPath(from);
+    if (!(folder instanceof import_obsidian11.TFolder)) return;
+    if (this.app.vault.getAbstractFileByPath(to)) {
+      new import_obsidian11.Notice(`\u30CE\u30FC\u30C8\u306E\u30D5\u30A9\u30EB\u30C0\u3092\u52D5\u304B\u305B\u307E\u305B\u3093\uFF08\u300C${to}\u300D\u304C\u3059\u3067\u306B\u3042\u308A\u307E\u3059\uFF09`);
+      return;
     }
-    return `${FOLDERS.notes}/${safe}`;
+    await this.ensureFolder(to.split("/").slice(0, -1).join("/"));
+    await this.app.fileManager.renameFile(folder, (0, import_obsidian11.normalizePath)(to));
   }
   /**
    * プロジェクトの status に合わせて、HOME を 200-Projects と 200-Projects/_Archives/<終了年> の間で、
@@ -1680,17 +1960,17 @@ var Repository = class {
       }
       const target = projectArchiveTarget(file.path, status, end, today);
       if (!target) return;
-      const exists = (path) => this.app.vault.getAbstractFileByPath((0, import_obsidian10.normalizePath)(path)) !== null;
-      const notes = this.app.vault.getAbstractFileByPath((0, import_obsidian10.normalizePath)(target.notesFrom));
+      const exists = (path) => this.app.vault.getAbstractFileByPath((0, import_obsidian11.normalizePath)(path)) !== null;
+      const notes = this.parentOf(file) ? null : this.app.vault.getAbstractFileByPath((0, import_obsidian11.normalizePath)(target.notesFrom));
       if (exists(target.home) || notes && exists(target.notesTo)) {
-        new import_obsidian10.Notice(`\u79FB\u52D5\u5148\u306B\u540C\u3058\u540D\u524D\u304C\u3042\u308A\u307E\u3059: ${exists(target.home) ? target.home : target.notesTo}`);
+        new import_obsidian11.Notice(`\u79FB\u52D5\u5148\u306B\u540C\u3058\u540D\u524D\u304C\u3042\u308A\u307E\u3059: ${exists(target.home) ? target.home : target.notesTo}`);
         return;
       }
       await this.ensureFolder(target.home.split("/").slice(0, -1).join("/"));
-      await this.app.fileManager.renameFile(file, (0, import_obsidian10.normalizePath)(target.home));
+      await this.app.fileManager.renameFile(file, (0, import_obsidian11.normalizePath)(target.home));
       if (notes) {
         await this.ensureFolder(target.notesTo.split("/").slice(0, -1).join("/"));
-        await this.app.fileManager.renameFile(notes, (0, import_obsidian10.normalizePath)(target.notesTo));
+        await this.app.fileManager.renameFile(notes, (0, import_obsidian11.normalizePath)(target.notesTo));
       }
     } finally {
       this.syncing.delete(file.path);
@@ -1752,7 +2032,7 @@ var Repository = class {
   /** メモの行末の `#done` を付け外しする。行がずれていたら、同じ内容の行を探す。 */
   async setMemoDone(row, done) {
     const f = this.app.vault.getAbstractFileByPath(row.filePath);
-    if (!(f instanceof import_obsidian10.TFile)) return;
+    if (!(f instanceof import_obsidian11.TFile)) return;
     let ok = false;
     await this.app.vault.process(f, (data) => {
       const eol = data.includes("\r\n") ? "\r\n" : "\n";
@@ -1763,12 +2043,12 @@ var Repository = class {
       ok = true;
       return lines.join(eol);
     });
-    if (!ok) new import_obsidian10.Notice("\u30E1\u30E2\u306E\u884C\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u30CE\u30FC\u30C8\u3092\u958B\u3044\u3066\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002");
+    if (!ok) new import_obsidian11.Notice("\u30E1\u30E2\u306E\u884C\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u30CE\u30FC\u30C8\u3092\u958B\u3044\u3066\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002");
   }
   /** ノートの該当行のチェックを書き換える。行がずれていたら、題で探し直す。 */
   async setNoteTaskDone(row, done) {
     const f = this.app.vault.getAbstractFileByPath(row.filePath);
-    if (!(f instanceof import_obsidian10.TFile)) return;
+    if (!(f instanceof import_obsidian11.TFile)) return;
     let ok = false;
     await this.app.vault.process(f, (data) => {
       const eol = data.includes("\r\n") ? "\r\n" : "\n";
@@ -1783,16 +2063,16 @@ var Repository = class {
       ok = true;
       return lines.join(eol);
     });
-    if (!ok) new import_obsidian10.Notice("\u30CE\u30FC\u30C8\u306E\u884C\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3002\u30CE\u30FC\u30C8\u304C\u66F8\u304D\u63DB\u308F\u3063\u305F\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059");
+    if (!ok) new import_obsidian11.Notice("\u30CE\u30FC\u30C8\u306E\u884C\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3002\u30CE\u30FC\u30C8\u304C\u66F8\u304D\u63DB\u308F\u3063\u305F\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059");
   }
   /**
    * テンプレート(999-System/Templates)を読み、`{{key}}` を置き換えた本文を返す。
    * ファイルがなければ既定の本文。
    */
   async templateContent(kind, vars) {
-    const path = (0, import_obsidian10.normalizePath)(`${FOLDERS.templates}/${TEMPLATE_FILES[kind]}`);
+    const path = (0, import_obsidian11.normalizePath)(`${FOLDERS.templates}/${TEMPLATE_FILES[kind]}`);
     const f = this.app.vault.getAbstractFileByPath(path);
-    const src = f instanceof import_obsidian10.TFile ? await this.app.vault.cachedRead(f) : DEFAULT_BODY[kind];
+    const src = f instanceof import_obsidian11.TFile ? await this.app.vault.cachedRead(f) : DEFAULT_BODY[kind];
     return renderTemplate(src, { today: toYMD(/* @__PURE__ */ new Date()), ...vars });
   }
   /**
@@ -1803,7 +2083,7 @@ var Repository = class {
     try {
       await this.app.fileManager.processFrontMatter(file, apply);
     } catch {
-      new import_obsidian10.Notice(`\u30C6\u30F3\u30D7\u30EC\u30FC\u30C8 ${TEMPLATE_FILES[kind]} \u306E\u30D7\u30ED\u30D1\u30C6\u30A3\u3092\u8AAD\u3081\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u65E2\u5B9A\u306E\u672C\u6587\u3067\u4F5C\u308A\u307E\u3059`);
+      new import_obsidian11.Notice(`\u30C6\u30F3\u30D7\u30EC\u30FC\u30C8 ${TEMPLATE_FILES[kind]} \u306E\u30D7\u30ED\u30D1\u30C6\u30A3\u3092\u8AAD\u3081\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u65E2\u5B9A\u306E\u672C\u6587\u3067\u4F5C\u308A\u307E\u3059`);
       await this.app.vault.modify(file, DEFAULT_BODY[kind]);
       await this.app.fileManager.processFrontMatter(file, apply);
     }
@@ -1812,7 +2092,7 @@ var Repository = class {
   async ensureTemplates() {
     await this.ensureFolder(FOLDERS.templates);
     for (const kind of Object.keys(TEMPLATE_FILES)) {
-      const path = (0, import_obsidian10.normalizePath)(`${FOLDERS.templates}/${TEMPLATE_FILES[kind]}`);
+      const path = (0, import_obsidian11.normalizePath)(`${FOLDERS.templates}/${TEMPLATE_FILES[kind]}`);
       if (!this.app.vault.getAbstractFileByPath(path)) {
         await this.app.vault.create(path, DEFAULT_BODY[kind]);
       }
@@ -1822,20 +2102,20 @@ var Repository = class {
   findDaily(date) {
     const [y, m] = date.split("-");
     const f = this.app.vault.getAbstractFileByPath(
-      (0, import_obsidian10.normalizePath)(`${FOLDERS.daily}/${y}/${m}/${date}.md`)
+      (0, import_obsidian11.normalizePath)(`${FOLDERS.daily}/${y}/${m}/${date}.md`)
     );
-    return f instanceof import_obsidian10.TFile ? f : null;
+    return f instanceof import_obsidian11.TFile ? f : null;
   }
   async createUnique(folder, fileName, body) {
     await this.ensureFolder(folder);
     const name = uniqueName(
       fileName,
-      (n) => this.app.vault.getAbstractFileByPath((0, import_obsidian10.normalizePath)(`${folder}/${n}`)) !== null
+      (n) => this.app.vault.getAbstractFileByPath((0, import_obsidian11.normalizePath)(`${folder}/${n}`)) !== null
     );
-    return this.app.vault.create((0, import_obsidian10.normalizePath)(`${folder}/${name}`), body);
+    return this.app.vault.create((0, import_obsidian11.normalizePath)(`${folder}/${name}`), body);
   }
   async ensureFolder(path) {
-    const parts = (0, import_obsidian10.normalizePath)(path).split("/");
+    const parts = (0, import_obsidian11.normalizePath)(path).split("/");
     let current = "";
     for (const p of parts) {
       current = current ? `${current}/${p}` : p;
@@ -1847,7 +2127,7 @@ var Repository = class {
 };
 
 // src/main.ts
-var VaultHomePlugin = class extends import_obsidian11.Plugin {
+var VaultHomePlugin = class extends import_obsidian12.Plugin {
   constructor() {
     super(...arguments);
     this.settings = {};
@@ -1915,6 +2195,7 @@ var VaultHomePlugin = class extends import_obsidian11.Plugin {
     this.registerEvent(
       this.app.vault.on("rename", (file, oldPath) => {
         if (inProjects(file.path) || inProjects(oldPath)) scheduleSubCounts();
+        if (file instanceof import_obsidian12.TFile) void this.repo.followRename(file, oldPath);
       })
     );
     this.registerEvent(

@@ -25,7 +25,7 @@
 .vh-sub-line { margin-bottom: 0.4em; color: var(--text-muted); }
 .vh-empty { padding: 0.4em 0; }
 .vh-error { min-height: 1.2em; }
-.vh-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2em; align-items: start; }
+.vh-cols { display: grid; grid-template-columns: repeat(var(--vh-n, 2), minmax(0, 1fr)); gap: 2em; align-items: start; margin-bottom: 1.5em; }
 /* 上の .vh-cols より後ろに書く(同じ強さなら後ろが勝つ)。 */
 @container (max-width: 700px) { .vh-cols { grid-template-columns: minmax(0, 1fr); } }
 .vh-col-right > h2:first-child { margin-top: 0; }
@@ -91,3 +91,15 @@ li[data-task="-"] > p > input.task-list-item-checkbox:checked::after {
   color: var(--text-faint);
   text-decoration: line-through;
 }
+
+/* サブプロジェクトの進捗 */
+.vh-bar { display: inline-block; width: 3.5em; height: 0.6em; background: var(--background-modifier-border); border-radius: 0.3em; vertical-align: middle; overflow: hidden; margin-right: 0.5em; }
+.vh-bar-fill { display: block; height: 100%; background: var(--interactive-accent); }
+.vh-bar-text { color: var(--text-muted); font-size: 0.9em; }
+.vh-sub-parent td { font-weight: 600; border-top: 1px solid var(--background-modifier-border); }
+.vh-sub-child { padding-left: 1.6em !important; }
+.vh-sub-done { color: var(--text-faint); }
+.vh-sub-over { font-size: 0.8em; margin-left: 0.5em; }
+.vh-subtable .vh-ntable-due { width: auto; }
+.vh-subtable td, .vh-subtable th { font-size: 0.92em; overflow-wrap: normal; }
+.vh-subtable .vh-ntable-due { white-space: nowrap !important; }
