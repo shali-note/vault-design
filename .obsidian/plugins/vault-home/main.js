@@ -246,7 +246,7 @@ function progressCell(td, done, total) {
   bar.createSpan({ cls: "vh-bar-fill" }).style.width = `${Math.round(done / total * 100)}%`;
   td.createSpan({ cls: "vh-bar-text", text: `${done}/${total}` });
 }
-function renderSubProgressTable(app, el, rows, sourcePath, showParent) {
+function renderSubProgressTable(app, el, rows, sourcePath, showParent, totals = /* @__PURE__ */ new Map(), current = "") {
   const today = toYMD(/* @__PURE__ */ new Date());
   const link = (box, name) => {
     const a = box.createEl("a", { text: name, cls: "internal-link", attr: { href: name, "data-href": name } });
@@ -257,7 +257,7 @@ function renderSubProgressTable(app, el, rows, sourcePath, showParent) {
   };
   const table = el.createEl("table", { cls: "vh-ntable vh-subtable" });
   const head = table.createTHead().createEl("tr");
-  ["\u30B5\u30D6\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8", "\u9032\u6357\uFF08\u5B8C\u4E86/\u5168\u4F53\uFF09", "\u6B21\u306E\u671F\u9650"].forEach(
+  [showParent ? "\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8" : "\u30B5\u30D6\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8", "\u9032\u6357\uFF08\u5B8C\u4E86/\u5168\u4F53\uFF09", "\u6B21\u306E\u671F\u9650"].forEach(
     (h, i) => head.createEl("th", { text: h, cls: i >= 1 ? "vh-ntable-due" : "" })
   );
   const tbody = table.createTBody();
@@ -267,14 +267,15 @@ function renderSubProgressTable(app, el, rows, sourcePath, showParent) {
     if (showParent) {
       const tr = tbody.createEl("tr", { cls: "vh-sub-parent" });
       link(tr.createEl("td"), parent);
-      const total = mine.reduce((n, r) => n + r.total, 0);
-      const open2 = mine.reduce((n, r) => n + r.open, 0);
+      const sum = totals.get(parent);
+      const total = sum?.total ?? mine.reduce((n, r) => n + r.total, 0);
+      const open2 = sum?.open ?? mine.reduce((n, r) => n + r.open, 0);
       progressCell(tr.createEl("td", { cls: "vh-ntable-due" }), total - open2, total);
-      const dues = mine.flatMap((r) => r.nextDue ? [r.nextDue] : []).sort();
-      tr.createEl("td", { text: noBreak(dues[0] ?? ""), cls: "vh-ntable-due" });
+      const due = sum ? sum.nextDue : mine.flatMap((r) => r.nextDue ? [r.nextDue] : []).sort()[0];
+      tr.createEl("td", { text: noBreak(due ?? ""), cls: "vh-ntable-due" });
     }
     for (const r of mine) {
-      const tr = tbody.createEl("tr", { cls: r.done ? "vh-sub-done" : "" });
+      const tr = tbody.createEl("tr", { cls: [r.done ? "vh-sub-done" : "", r.name === current ? "vh-sub-current" : ""].filter(Boolean) });
       const nameCell = tr.createEl("td", { cls: showParent ? "vh-sub-child" : "" });
       link(nameCell, r.name);
       if (r.done) nameCell.createSpan({ text: "\uFF08\u5B8C\u4E86\uFF09" });
@@ -299,7 +300,7 @@ function renderSubProgress(app, repo, el, ctx, parent) {
       body.createDiv({ cls: "vh-sub-line", text: "\u9032\u884C\u4E2D\u306E\u89AA\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u306B\u3001\u30B5\u30D6\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u306F\u3042\u308A\u307E\u305B\u3093" });
       return;
     }
-    renderSubProgressTable(app, body, rows, ctx.sourcePath, true);
+    renderSubProgressTable(app, body, rows, ctx.sourcePath, true, repo.familyTotals());
   });
 }
 
@@ -416,6 +417,19 @@ function subProgress(projects, tasks, today) {
   return rows.sort(
     (a, b) => a.parent.localeCompare(b.parent, "ja") || Number(a.done) - Number(b.done) || a.name.localeCompare(b.name, "ja")
   );
+}
+function familyTotals(projects, tasks) {
+  const result = /* @__PURE__ */ new Map();
+  for (const parent of projects.filter((x) => !x.done && !x.parent)) {
+    const kids = projects.filter((c) => c.parent === parent.name && c.name !== parent.name);
+    if (kids.length === 0) continue;
+    const names = /* @__PURE__ */ new Set([parent.name, ...kids.map((c) => c.name)]);
+    const mine = tasks.filter((t) => names.has(t.project));
+    const open2 = mine.filter((t) => !t.done);
+    const dues = open2.flatMap((t) => t.due ? [t.due] : []).sort();
+    result.set(parent.name, { open: open2.length, total: mine.length, nextDue: dues[0] });
+  }
+  return result;
 }
 
 // src/ui/modals.ts
@@ -731,7 +745,10 @@ function renderAddBlock(app, repo, el, ctx) {
       });
       if (suffix) box.createSpan({ text: suffix });
     };
-    if (parent) {
+    const family = parent ? repo.subProgressRows().filter((r) => r.parent === parent) : [];
+    if (parent && family.length > 0) {
+      renderSubProgressTable(app, el, family, path, true, repo.familyTotals(), project);
+    } else if (parent) {
       const line = el.createDiv({ cls: "vh-sub-line" });
       line.createSpan({ text: "\u89AA\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8: " });
       link(line, parent);
@@ -739,7 +756,7 @@ function renderAddBlock(app, repo, el, ctx) {
     const rows = project ? repo.subProgressRows().filter((r) => r.parent === project) : [];
     if (rows.length > 0) {
       el.createDiv({ cls: "vh-sub-line", text: "\u30B5\u30D6\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8" });
-      renderSubProgressTable(app, el, rows, path, false);
+      renderSubProgressTable(app, el, rows, path, false, repo.familyTotals());
     } else if (project) {
       const subs = repo.subprojects(project);
       if (subs.length > 0) {
@@ -1650,11 +1667,21 @@ var Repository = class {
   subprojects(parent) {
     return this.projectInfos().filter((x) => x.info.parent === parent && x.info.name !== parent).map((x) => ({ name: x.info.name, path: x.file.path, done: x.info.done })).sort((a, b) => Number(a.done) - Number(b.done) || a.name.localeCompare(b.name, "ja"));
   }
-  /** 進行中の親ごとの、子の進捗(未完了・総数・次の期限)。 */
-  subProgressRows() {
-    const tasks = this.loadItems().flatMap(
+  progressTasks() {
+    return this.loadItems().flatMap(
       (i) => i.kind === "task" ? [{ project: i.project, done: i.done, due: i.due }] : []
     );
+  }
+  /** 進行中の親ごとの、親と子を合わせた進捗。 */
+  familyTotals() {
+    return familyTotals(
+      this.projectInfos().map((x) => x.info),
+      this.progressTasks()
+    );
+  }
+  /** 進行中の親ごとの、子の進捗(未完了・総数・次の期限)。 */
+  subProgressRows() {
+    const tasks = this.progressTasks();
     return subProgress(
       this.projectInfos().map((x) => x.info),
       tasks,

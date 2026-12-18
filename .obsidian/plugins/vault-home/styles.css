@@ -97,6 +97,7 @@ li[data-task="-"] > p > input.task-list-item-checkbox:checked::after {
 .vh-bar-fill { display: block; height: 100%; background: var(--interactive-accent); }
 .vh-bar-text { color: var(--text-muted); font-size: 0.9em; }
 .vh-sub-parent td { font-weight: 600; border-top: 1px solid var(--background-modifier-border); }
+.vh-sub-current td { background: var(--background-modifier-hover); }
 .vh-sub-child { padding-left: 1.6em !important; }
 .vh-sub-done { color: var(--text-faint); }
 .vh-sub-over { font-size: 0.8em; margin-left: 0.5em; }
