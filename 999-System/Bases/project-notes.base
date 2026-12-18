@@ -1,6 +1,6 @@
 filters:
   and:
-    - file.inFolder("200-Projects")
+    - file.inFolder("400-Notes")
     - file.hasLink(this.file)
     - file.name != "HOME.md"
 properties:

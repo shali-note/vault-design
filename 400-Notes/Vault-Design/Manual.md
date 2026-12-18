@@ -238,8 +238,7 @@ tasks: off
 - ファイル名のリンクを押すと、そのノートの該当行が開く。
 - 対象は `100-Daily`、`200-Projects`、`300-Schedule and Tasks`（予定・タスクのファイルの本文も）、`400-Notes`。
 - **集めたくないノート**（チェックシートなど）は、プロパティ `tasks` をオフ（`false`、または `off`）にする。HOMEの表に出なくなるだけで、チェックボックスはふつうに押せる。`tasks` がないノートは、集める。
-- **ノートの一部だけ集めたくないとき**は、その行にタグ `#notask` を付ける（例: `- [ ] 資料を確認 #notask`）。位置は行のどこでもよく、大文字・小文字も問わない。`#notasks` や `#notask/…` は別のタグなので、集める。チェックボックスは押せて、`[-]` への切り替えも効く。
-- まとまった数の行を外したいときは、コールアウト（`> [!check]` など）の中に入れる手もある。`>` で始まる行は集めない。
+- **ノートの一部だけ集めたくないとき**は、その行をコールアウト（`> [!check]` など）の中に入れる。`>` で始まる行は集めない。
 - 完了済み、取り消し（`- [-]`）、完了タスクの置き場（`Tasks/_Archives`）、`999-System`、設計メモ（`400-Notes/Vault-Design`）は対象外。
 - 表の出し方は `tasks:` に `note-tasks` と書く。何も書かなければ、既定の最後に出る。`tasks: off` や、他のビューだけを書くと出ない。
 - カレンダーのドットと日別一覧には、まだ出ない。
@@ -386,6 +385,9 @@ Remotely Save の設定は、**端末ごとに別**。PC で変えても、ス�
 - **「Sync _ Files Or Folders」を「Enable」にする。** 初期値は「Disable」で、`_` で始まるフォルダは同期されない。この Vault では、`_Archives`（完了したプロジェクトとタスク）、`_Inbox`（プロジェクトなしのノート）、`_WebClip` が該当する。
 - 「Regex Of Paths To Ignore」で、`.git/`、`.dev/`、`.obsidian` の端末ごとの設定ファイル（`workspace.json`、`community-plugins.json` など）と、Remotely Save 自身のフォルダ（`.obsidian/plugins/remotely-save/`）を除く。
 - `community-plugins.json` は同期しないので、プラグイン（`vault-home` など）は、端末ごとに「コミュニティプラグイン」でオンにする。
+- **スニペットやプラグイン本体を端末へ届けるには、「Sync Config Dir (experimental)」を「Enable」にする。** 初期値は無効で、`.obsidian` は同期されない。有効にするときの確認は2回出る。
+- `appearance.json` も同期しないので、CSSスニペットのオン・オフは、端末ごとに「外観」→「CSSスニペット」で行う。
+- 履歴のない端末や、リモートを作り直した直後は、最初の1回だけ「Sync Direction」を一方向にする（PCは Incremental Push、iPhone・iPad は Incremental Pull And Delete）。終わったら「Bidirectional」に戻す。詳しくは `同期の組み直し手順.md`。
 
 ## 10. 困ったとき
 
