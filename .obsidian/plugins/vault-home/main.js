@@ -207,8 +207,13 @@ function parentChoices(projects) {
 function activeChildren(projects, parent) {
   return projects.filter((p) => p.parent === parent && p.name !== parent && !p.done).map((p) => p.name);
 }
+function childProjectName(parent, title) {
+  const child = sanitizeFileName(title);
+  return parent ? sanitizeFileName(`${parent} - ${child}`) : child;
+}
 function choiceLabel(name, parent) {
-  return parent ? `${parent}/${name}` : name;
+  if (!parent || name.startsWith(`${parent} - `)) return name;
+  return `${parent}/${name}`;
 }
 
 // src/ui/modals.ts
@@ -280,7 +285,7 @@ var FormModal = class extends import_obsidian2.Modal {
       }
     }
     if (spec.askParent && !spec.presetParent) {
-      new import_obsidian2.Setting(contentEl).setName("\u89AA\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\uFF08\u4EFB\u610F\uFF09").addDropdown((dd) => {
+      new import_obsidian2.Setting(contentEl).setName("\u89AA\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\uFF08\u4EFB\u610F\uFF09").setDesc("\u9078\u3076\u3068\u3001\u30D5\u30A1\u30A4\u30EB\u540D\u306F\u300C\u89AA - \u5B50\u300D\u306B\u306A\u308B").addDropdown((dd) => {
         dd.addOption("", "\u306A\u3057");
         for (const name of this.repo.listParentChoices()) dd.addOption(name, name);
         dd.onChange((v) => this.result.parent = v);
@@ -446,7 +451,7 @@ function openAddProjectModal(app, repo, presetParent) {
     app,
     repo,
     {
-      heading: presetParent ? `\u30B5\u30D6\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u3092\u8FFD\u52A0\uFF08\u89AA: ${presetParent}\uFF09` : "\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u3092\u8FFD\u52A0",
+      heading: presetParent ? `\u30B5\u30D6\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u3092\u8FFD\u52A0\uFF08\u89AA: ${presetParent}\u3002\u30D5\u30A1\u30A4\u30EB\u540D\u306F\u300C${presetParent} - \u540D\u524D\u300D\uFF09` : "\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u3092\u8FFD\u52A0",
       titleLabel: "\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u540D",
       askProject: false,
       summary: true,
@@ -1545,10 +1550,11 @@ var Repository = class {
   }
   /**
    * プロジェクトを作る。HOME は `200-Projects/<名前>.md`、ノートは `400-Notes/<名前>/` に置く。
+   * 子(parent あり)の名前は「親 - 子」。
    * `[[名前]]` が別のノートを指さないよう、同じ名前のファイルがあれば作らない(null)。
    */
   async createProject(i) {
-    const name = sanitizeFileName(i.name);
+    const name = i.parent ? childProjectName(i.parent, i.name) : sanitizeFileName(i.name);
     if (this.app.vault.getMarkdownFiles().some((f) => f.basename === name)) {
       new import_obsidian10.Notice(`\u300C${name}\u300D\u3068\u540C\u3058\u540D\u524D\u306E\u30CE\u30FC\u30C8\u304C\u3059\u3067\u306B\u3042\u308A\u307E\u3059\u3002\u5225\u306E\u540D\u524D\u306B\u3057\u3066\u304F\u3060\u3055\u3044`);
       return null;
