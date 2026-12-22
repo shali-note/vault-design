@@ -1502,17 +1502,31 @@ function renderMemoBlock(app, repo, el, ctx, source, widths) {
 
 // src/ui/related-block.ts
 var import_obsidian11 = require("obsidian");
-var BODY = [
-  "## \u30BF\u30B9\u30AF",
-  "![[project-tasks.base#\u540C\u3058\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8]]",
-  "",
-  "## \u4E88\u5B9A",
-  "![[project-schedule.base#\u540C\u3058\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8]]",
-  "",
-  "## \u30CE\u30FC\u30C8",
-  "![[project-notes.base#\u540C\u3058\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8]]"
-].join("\n");
-function renderRelatedBlock(app, el, ctx) {
+
+// src/domain/related.ts
+var DEFAULT_VIEW = "\u540C\u3058\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8";
+function defaultBody(view) {
+  return [
+    "## \u30BF\u30B9\u30AF",
+    `![[project-tasks.base#${view}]]`,
+    "",
+    "## \u4E88\u5B9A",
+    `![[project-schedule.base#${view}]]`,
+    "",
+    "## \u30CE\u30FC\u30C8",
+    `![[project-notes.base#${view}]]`
+  ].join("\n");
+}
+function relatedBody(source) {
+  const text = source.trim();
+  if (!text) return defaultBody(DEFAULT_VIEW);
+  const view = /^#([^#\s].*)$/.exec(text);
+  return view ? defaultBody(view[1].trim()) : text;
+}
+
+// src/ui/related-block.ts
+function renderRelatedBlock(app, el, ctx, source) {
+  const body = relatedBody(source);
   const file = app.vault.getFileByPath(ctx.sourcePath);
   if (!file) return;
   const child = new import_obsidian11.MarkdownRenderChild(el);
@@ -1527,7 +1541,7 @@ function renderRelatedBlock(app, el, ctx) {
     el.empty();
     if (!project) return;
     inner = child.addChild(new import_obsidian11.MarkdownRenderChild(el.createDiv()));
-    void import_obsidian11.MarkdownRenderer.render(app, BODY, inner.containerEl, file.path, inner);
+    void import_obsidian11.MarkdownRenderer.render(app, body, inner.containerEl, file.path, inner);
   };
   child.registerEvent(
     app.metadataCache.on("changed", (changed) => {
@@ -2299,7 +2313,7 @@ var VaultHomePlugin = class extends import_obsidian13.Plugin {
     );
     this.registerMarkdownCodeBlockProcessor(
       "vault-related",
-      (_src, el, ctx) => renderRelatedBlock(this.app, el, ctx)
+      (src, el, ctx) => renderRelatedBlock(this.app, el, ctx, src)
     );
   }
 };
