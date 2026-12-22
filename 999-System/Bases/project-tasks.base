@@ -2,7 +2,6 @@ filters:
   and:
     - file.inFolder("300-Schedule and Tasks")
     - kind == "task"
-    - file.hasLink(this.file)
 formulas:
   title_link: link(file.path, if(title, title, file.name))
 properties:
@@ -18,6 +17,7 @@ views:
     filters:
       and:
         - done != true
+        - file.hasLink(this.file)
     order:
       - done
       - formula.title_link
@@ -30,7 +30,23 @@ views:
     filters:
       and:
         - done == true
+        - file.hasLink(this.file)
     order:
       - done
       - formula.title_link
       - doneDate
+  - type: table
+    name: 同じプロジェクト
+    filters:
+      and:
+        - this.project
+        - file.hasLink(this.project)
+        - file.path != this.file.path
+        - done != true
+    order:
+      - done
+      - formula.title_link
+      - due
+    sort:
+      - property: due
+        direction: ASC

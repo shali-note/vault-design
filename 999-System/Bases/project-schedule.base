@@ -2,7 +2,6 @@ filters:
   and:
     - file.inFolder("300-Schedule and Tasks")
     - kind == "schedule"
-    - file.hasLink(this.file)
 formulas:
   title_link: link(file.path, if(title, title, file.name))
 properties:
@@ -19,6 +18,7 @@ views:
     name: これから
     filters:
       and:
+        - file.hasLink(this.file)
         - if(date, date(date) >= today(), false)
     order:
       - date
@@ -32,6 +32,7 @@ views:
     name: 過去
     filters:
       and:
+        - file.hasLink(this.file)
         - if(date, date(date) < today(), false)
     order:
       - date
@@ -40,3 +41,19 @@ views:
     sort:
       - property: date
         direction: DESC
+  - type: table
+    name: 同じプロジェクト
+    filters:
+      and:
+        - this.project
+        - file.hasLink(this.project)
+        - file.path != this.file.path
+        - if(date, date(date) >= today(), false)
+    order:
+      - date
+      - start
+      - end
+      - formula.title_link
+    sort:
+      - property: date
+        direction: ASC

@@ -23,7 +23,7 @@ __export(main_exports, {
   default: () => VaultHomePlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian12 = require("obsidian");
+var import_obsidian13 = require("obsidian");
 
 // src/domain/dates.ts
 var pad = (n) => String(n).padStart(2, "0");
@@ -353,6 +353,11 @@ function usedLabels(values) {
     if (label && !seen.has(label.toLowerCase())) seen.set(label.toLowerCase(), label);
   }
   return [...seen.values()].sort((a, b) => a.localeCompare(b, "ja"));
+}
+function linkedProject(value) {
+  if (typeof value !== "string") return "";
+  const v = value.trim();
+  return /^\[\[[^\]]+\]\]$/.test(v) ? v : "";
 }
 function projectName(value) {
   if (typeof value !== "string") return "";
@@ -1495,8 +1500,46 @@ function renderMemoBlock(app, repo, el, ctx, source, widths) {
   });
 }
 
-// src/vault/repository.ts
+// src/ui/related-block.ts
 var import_obsidian11 = require("obsidian");
+var BODY = [
+  "## \u30BF\u30B9\u30AF",
+  "![[project-tasks.base#\u540C\u3058\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8]]",
+  "",
+  "## \u4E88\u5B9A",
+  "![[project-schedule.base#\u540C\u3058\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8]]",
+  "",
+  "## \u30CE\u30FC\u30C8",
+  "![[project-notes.base#\u540C\u3058\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8]]"
+].join("\n");
+function renderRelatedBlock(app, el, ctx) {
+  const file = app.vault.getFileByPath(ctx.sourcePath);
+  if (!file) return;
+  const child = new import_obsidian11.MarkdownRenderChild(el);
+  let shown = "";
+  let inner = null;
+  const update = () => {
+    const project = linkedProject(app.metadataCache.getFileCache(file)?.frontmatter?.project);
+    if (project === shown) return;
+    shown = project;
+    if (inner) child.removeChild(inner);
+    inner = null;
+    el.empty();
+    if (!project) return;
+    inner = child.addChild(new import_obsidian11.MarkdownRenderChild(el.createDiv()));
+    void import_obsidian11.MarkdownRenderer.render(app, BODY, inner.containerEl, file.path, inner);
+  };
+  child.registerEvent(
+    app.metadataCache.on("changed", (changed) => {
+      if (changed === file) update();
+    })
+  );
+  ctx.addChild(child);
+  update();
+}
+
+// src/vault/repository.ts
+var import_obsidian12 = require("obsidian");
 
 // src/domain/archive.ts
 var inFolder = (path, folder) => path.startsWith(`${folder}/`);
@@ -1656,7 +1699,7 @@ var Repository = class {
   /** プロジェクトの HOME の親プロジェクトの名前。なければ空。 */
   getParent(path) {
     const f = this.app.vault.getAbstractFileByPath(path);
-    if (!(f instanceof import_obsidian11.TFile) || !isProjectHome(path)) return "";
+    if (!(f instanceof import_obsidian12.TFile) || !isProjectHome(path)) return "";
     return projectName(this.app.metadataCache.getFileCache(f)?.frontmatter?.parent);
   }
   /** 進行中のサブプロジェクトの名前。 */
@@ -1771,7 +1814,7 @@ var Repository = class {
   }
   /** 同じ場所に同じ名前のノートがすでにあるか(ノート追加画面の警告に使う)。 */
   noteExists(project, title) {
-    const path = (0, import_obsidian11.normalizePath)(`${this.noteFolder(project)}/${noteFileName(title)}`);
+    const path = (0, import_obsidian12.normalizePath)(`${this.noteFolder(project)}/${noteFileName(title)}`);
     return this.app.vault.getAbstractFileByPath(path) !== null;
   }
   async createNote(i) {
@@ -1798,7 +1841,7 @@ var Repository = class {
   async createProject(i) {
     const name = i.parent ? childProjectName(i.parent, i.name) : sanitizeFileName(i.name);
     if (this.app.vault.getMarkdownFiles().some((f) => f.basename === name)) {
-      new import_obsidian11.Notice(`\u300C${name}\u300D\u3068\u540C\u3058\u540D\u524D\u306E\u30CE\u30FC\u30C8\u304C\u3059\u3067\u306B\u3042\u308A\u307E\u3059\u3002\u5225\u306E\u540D\u524D\u306B\u3057\u3066\u304F\u3060\u3055\u3044`);
+      new import_obsidian12.Notice(`\u300C${name}\u300D\u3068\u540C\u3058\u540D\u524D\u306E\u30CE\u30FC\u30C8\u304C\u3059\u3067\u306B\u3042\u308A\u307E\u3059\u3002\u5225\u306E\u540D\u524D\u306B\u3057\u3066\u304F\u3060\u3055\u3044`);
       return null;
     }
     await this.ensureFolder(i.parent ? childNotesFolder(this.findProjectNotesFolder(i.parent), i.parent, name) : `${FOLDERS.notes}/${name}`);
@@ -1844,9 +1887,9 @@ var Repository = class {
       const child = homes.find((h) => h.basename === c.from);
       if (!child) continue;
       const dir = child.path.slice(0, child.path.lastIndexOf("/"));
-      const to = (0, import_obsidian11.normalizePath)(`${dir}/${c.to}.md`);
+      const to = (0, import_obsidian12.normalizePath)(`${dir}/${c.to}.md`);
       if (this.app.vault.getAbstractFileByPath(to) || homes.some((h) => h.basename === c.to)) {
-        new import_obsidian11.Notice(`\u30B5\u30D6\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u300C${c.from}\u300D\u3092\u6539\u540D\u3067\u304D\u307E\u305B\u3093\uFF08\u300C${c.to}\u300D\u304C\u3059\u3067\u306B\u3042\u308A\u307E\u3059\uFF09`);
+        new import_obsidian12.Notice(`\u30B5\u30D6\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u300C${c.from}\u300D\u3092\u6539\u540D\u3067\u304D\u307E\u305B\u3093\uFF08\u300C${c.to}\u300D\u304C\u3059\u3067\u306B\u3042\u308A\u307E\u3059\uFF09`);
         continue;
       }
       this.skipRename.add(to);
@@ -1857,14 +1900,14 @@ var Repository = class {
   getProjectStatus(path) {
     if (!isProjectHome(path)) return void 0;
     const f = this.app.vault.getAbstractFileByPath(path);
-    if (!(f instanceof import_obsidian11.TFile)) return void 0;
+    if (!(f instanceof import_obsidian12.TFile)) return void 0;
     const status = this.app.metadataCache.getFileCache(f)?.frontmatter?.status;
     return status === "done" ? "done" : "active";
   }
   /** 完了: status=done と end=今日。再開: status=active と end を消す。 */
   async setProjectStatus(path, status) {
     const f = this.app.vault.getAbstractFileByPath(path);
-    if (!(f instanceof import_obsidian11.TFile)) return;
+    if (!(f instanceof import_obsidian12.TFile)) return;
     await this.app.fileManager.processFrontMatter(f, (fm) => {
       fm.status = status;
       if (status === "done") fm.end = toYMD(/* @__PURE__ */ new Date());
@@ -1874,9 +1917,9 @@ var Repository = class {
   async openOrCreateDaily(date) {
     const [y, m] = date.split("-");
     const folder = `${FOLDERS.daily}/${y}/${m}`;
-    const path = (0, import_obsidian11.normalizePath)(`${folder}/${date}.md`);
+    const path = (0, import_obsidian12.normalizePath)(`${folder}/${date}.md`);
     const existing = this.app.vault.getAbstractFileByPath(path);
-    if (existing instanceof import_obsidian11.TFile) return existing;
+    if (existing instanceof import_obsidian12.TFile) return existing;
     await this.ensureFolder(folder);
     const content = await this.templateContent("daily", { title: date, date });
     const file = await this.app.vault.create(path, content);
@@ -1916,9 +1959,9 @@ var Repository = class {
       await this.ensureFolder(target);
       const name = uniqueName(
         file.name,
-        (n) => this.app.vault.getAbstractFileByPath((0, import_obsidian11.normalizePath)(`${target}/${n}`)) !== null
+        (n) => this.app.vault.getAbstractFileByPath((0, import_obsidian12.normalizePath)(`${target}/${n}`)) !== null
       );
-      await this.app.fileManager.renameFile(file, (0, import_obsidian11.normalizePath)(`${target}/${name}`));
+      await this.app.fileManager.renameFile(file, (0, import_obsidian12.normalizePath)(`${target}/${name}`));
     } finally {
       this.syncing.delete(file.path);
     }
@@ -1957,13 +2000,13 @@ var Repository = class {
   /** フォルダを動かす。行き先に同じ名前があれば通知して動かさない。 */
   async moveFolder(from, to) {
     const folder = this.app.vault.getAbstractFileByPath(from);
-    if (!(folder instanceof import_obsidian11.TFolder)) return;
+    if (!(folder instanceof import_obsidian12.TFolder)) return;
     if (this.app.vault.getAbstractFileByPath(to)) {
-      new import_obsidian11.Notice(`\u30CE\u30FC\u30C8\u306E\u30D5\u30A9\u30EB\u30C0\u3092\u52D5\u304B\u305B\u307E\u305B\u3093\uFF08\u300C${to}\u300D\u304C\u3059\u3067\u306B\u3042\u308A\u307E\u3059\uFF09`);
+      new import_obsidian12.Notice(`\u30CE\u30FC\u30C8\u306E\u30D5\u30A9\u30EB\u30C0\u3092\u52D5\u304B\u305B\u307E\u305B\u3093\uFF08\u300C${to}\u300D\u304C\u3059\u3067\u306B\u3042\u308A\u307E\u3059\uFF09`);
       return;
     }
     await this.ensureFolder(to.split("/").slice(0, -1).join("/"));
-    await this.app.fileManager.renameFile(folder, (0, import_obsidian11.normalizePath)(to));
+    await this.app.fileManager.renameFile(folder, (0, import_obsidian12.normalizePath)(to));
   }
   /**
    * プロジェクトの status に合わせて、HOME を 200-Projects と 200-Projects/_Archives/<終了年> の間で、
@@ -1987,17 +2030,17 @@ var Repository = class {
       }
       const target = projectArchiveTarget(file.path, status, end, today);
       if (!target) return;
-      const exists = (path) => this.app.vault.getAbstractFileByPath((0, import_obsidian11.normalizePath)(path)) !== null;
-      const notes = this.parentOf(file) ? null : this.app.vault.getAbstractFileByPath((0, import_obsidian11.normalizePath)(target.notesFrom));
+      const exists = (path) => this.app.vault.getAbstractFileByPath((0, import_obsidian12.normalizePath)(path)) !== null;
+      const notes = this.parentOf(file) ? null : this.app.vault.getAbstractFileByPath((0, import_obsidian12.normalizePath)(target.notesFrom));
       if (exists(target.home) || notes && exists(target.notesTo)) {
-        new import_obsidian11.Notice(`\u79FB\u52D5\u5148\u306B\u540C\u3058\u540D\u524D\u304C\u3042\u308A\u307E\u3059: ${exists(target.home) ? target.home : target.notesTo}`);
+        new import_obsidian12.Notice(`\u79FB\u52D5\u5148\u306B\u540C\u3058\u540D\u524D\u304C\u3042\u308A\u307E\u3059: ${exists(target.home) ? target.home : target.notesTo}`);
         return;
       }
       await this.ensureFolder(target.home.split("/").slice(0, -1).join("/"));
-      await this.app.fileManager.renameFile(file, (0, import_obsidian11.normalizePath)(target.home));
+      await this.app.fileManager.renameFile(file, (0, import_obsidian12.normalizePath)(target.home));
       if (notes) {
         await this.ensureFolder(target.notesTo.split("/").slice(0, -1).join("/"));
-        await this.app.fileManager.renameFile(notes, (0, import_obsidian11.normalizePath)(target.notesTo));
+        await this.app.fileManager.renameFile(notes, (0, import_obsidian12.normalizePath)(target.notesTo));
       }
     } finally {
       this.syncing.delete(file.path);
@@ -2059,7 +2102,7 @@ var Repository = class {
   /** メモの行末の `#done` を付け外しする。行がずれていたら、同じ内容の行を探す。 */
   async setMemoDone(row, done) {
     const f = this.app.vault.getAbstractFileByPath(row.filePath);
-    if (!(f instanceof import_obsidian11.TFile)) return;
+    if (!(f instanceof import_obsidian12.TFile)) return;
     let ok = false;
     await this.app.vault.process(f, (data) => {
       const eol = data.includes("\r\n") ? "\r\n" : "\n";
@@ -2070,12 +2113,12 @@ var Repository = class {
       ok = true;
       return lines.join(eol);
     });
-    if (!ok) new import_obsidian11.Notice("\u30E1\u30E2\u306E\u884C\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u30CE\u30FC\u30C8\u3092\u958B\u3044\u3066\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002");
+    if (!ok) new import_obsidian12.Notice("\u30E1\u30E2\u306E\u884C\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u30CE\u30FC\u30C8\u3092\u958B\u3044\u3066\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002");
   }
   /** ノートの該当行のチェックを書き換える。行がずれていたら、題で探し直す。 */
   async setNoteTaskDone(row, done) {
     const f = this.app.vault.getAbstractFileByPath(row.filePath);
-    if (!(f instanceof import_obsidian11.TFile)) return;
+    if (!(f instanceof import_obsidian12.TFile)) return;
     let ok = false;
     await this.app.vault.process(f, (data) => {
       const eol = data.includes("\r\n") ? "\r\n" : "\n";
@@ -2090,16 +2133,16 @@ var Repository = class {
       ok = true;
       return lines.join(eol);
     });
-    if (!ok) new import_obsidian11.Notice("\u30CE\u30FC\u30C8\u306E\u884C\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3002\u30CE\u30FC\u30C8\u304C\u66F8\u304D\u63DB\u308F\u3063\u305F\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059");
+    if (!ok) new import_obsidian12.Notice("\u30CE\u30FC\u30C8\u306E\u884C\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3002\u30CE\u30FC\u30C8\u304C\u66F8\u304D\u63DB\u308F\u3063\u305F\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059");
   }
   /**
    * テンプレート(999-System/Templates)を読み、`{{key}}` を置き換えた本文を返す。
    * ファイルがなければ既定の本文。
    */
   async templateContent(kind, vars) {
-    const path = (0, import_obsidian11.normalizePath)(`${FOLDERS.templates}/${TEMPLATE_FILES[kind]}`);
+    const path = (0, import_obsidian12.normalizePath)(`${FOLDERS.templates}/${TEMPLATE_FILES[kind]}`);
     const f = this.app.vault.getAbstractFileByPath(path);
-    const src = f instanceof import_obsidian11.TFile ? await this.app.vault.cachedRead(f) : DEFAULT_BODY[kind];
+    const src = f instanceof import_obsidian12.TFile ? await this.app.vault.cachedRead(f) : DEFAULT_BODY[kind];
     return renderTemplate(src, { today: toYMD(/* @__PURE__ */ new Date()), ...vars });
   }
   /**
@@ -2110,7 +2153,7 @@ var Repository = class {
     try {
       await this.app.fileManager.processFrontMatter(file, apply);
     } catch {
-      new import_obsidian11.Notice(`\u30C6\u30F3\u30D7\u30EC\u30FC\u30C8 ${TEMPLATE_FILES[kind]} \u306E\u30D7\u30ED\u30D1\u30C6\u30A3\u3092\u8AAD\u3081\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u65E2\u5B9A\u306E\u672C\u6587\u3067\u4F5C\u308A\u307E\u3059`);
+      new import_obsidian12.Notice(`\u30C6\u30F3\u30D7\u30EC\u30FC\u30C8 ${TEMPLATE_FILES[kind]} \u306E\u30D7\u30ED\u30D1\u30C6\u30A3\u3092\u8AAD\u3081\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u65E2\u5B9A\u306E\u672C\u6587\u3067\u4F5C\u308A\u307E\u3059`);
       await this.app.vault.modify(file, DEFAULT_BODY[kind]);
       await this.app.fileManager.processFrontMatter(file, apply);
     }
@@ -2119,7 +2162,7 @@ var Repository = class {
   async ensureTemplates() {
     await this.ensureFolder(FOLDERS.templates);
     for (const kind of Object.keys(TEMPLATE_FILES)) {
-      const path = (0, import_obsidian11.normalizePath)(`${FOLDERS.templates}/${TEMPLATE_FILES[kind]}`);
+      const path = (0, import_obsidian12.normalizePath)(`${FOLDERS.templates}/${TEMPLATE_FILES[kind]}`);
       if (!this.app.vault.getAbstractFileByPath(path)) {
         await this.app.vault.create(path, DEFAULT_BODY[kind]);
       }
@@ -2129,20 +2172,20 @@ var Repository = class {
   findDaily(date) {
     const [y, m] = date.split("-");
     const f = this.app.vault.getAbstractFileByPath(
-      (0, import_obsidian11.normalizePath)(`${FOLDERS.daily}/${y}/${m}/${date}.md`)
+      (0, import_obsidian12.normalizePath)(`${FOLDERS.daily}/${y}/${m}/${date}.md`)
     );
-    return f instanceof import_obsidian11.TFile ? f : null;
+    return f instanceof import_obsidian12.TFile ? f : null;
   }
   async createUnique(folder, fileName, body) {
     await this.ensureFolder(folder);
     const name = uniqueName(
       fileName,
-      (n) => this.app.vault.getAbstractFileByPath((0, import_obsidian11.normalizePath)(`${folder}/${n}`)) !== null
+      (n) => this.app.vault.getAbstractFileByPath((0, import_obsidian12.normalizePath)(`${folder}/${n}`)) !== null
     );
-    return this.app.vault.create((0, import_obsidian11.normalizePath)(`${folder}/${name}`), body);
+    return this.app.vault.create((0, import_obsidian12.normalizePath)(`${folder}/${name}`), body);
   }
   async ensureFolder(path) {
-    const parts = (0, import_obsidian11.normalizePath)(path).split("/");
+    const parts = (0, import_obsidian12.normalizePath)(path).split("/");
     let current = "";
     for (const p of parts) {
       current = current ? `${current}/${p}` : p;
@@ -2154,7 +2197,7 @@ var Repository = class {
 };
 
 // src/main.ts
-var VaultHomePlugin = class extends import_obsidian12.Plugin {
+var VaultHomePlugin = class extends import_obsidian13.Plugin {
   constructor() {
     super(...arguments);
     this.settings = {};
@@ -2222,7 +2265,7 @@ var VaultHomePlugin = class extends import_obsidian12.Plugin {
     this.registerEvent(
       this.app.vault.on("rename", (file, oldPath) => {
         if (inProjects(file.path) || inProjects(oldPath)) scheduleSubCounts();
-        if (file instanceof import_obsidian12.TFile) void this.repo.followRename(file, oldPath);
+        if (file instanceof import_obsidian13.TFile) void this.repo.followRename(file, oldPath);
       })
     );
     this.registerEvent(
@@ -2253,6 +2296,10 @@ var VaultHomePlugin = class extends import_obsidian12.Plugin {
     this.registerMarkdownCodeBlockProcessor(
       "vault-day",
       (_src, el, ctx) => renderDayBlock(this.app, this.repo, el, ctx)
+    );
+    this.registerMarkdownCodeBlockProcessor(
+      "vault-related",
+      (_src, el, ctx) => renderRelatedBlock(this.app, el, ctx)
     );
   }
 };

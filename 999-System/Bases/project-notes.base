@@ -1,7 +1,6 @@
 filters:
   and:
     - file.inFolder("400-Notes")
-    - file.hasLink(this.file)
     - file.name != "HOME.md"
 properties:
   note.created:
@@ -9,6 +8,21 @@ properties:
 views:
   - type: table
     name: ノート
+    filters:
+      and:
+        - file.hasLink(this.file)
+    order:
+      - file.name
+      - created
+    sort:
+      - property: created
+        direction: DESC
+  - type: table
+    name: 同じプロジェクト
+    filters:
+      and:
+        - this.project
+        - file.hasLink(this.project)
     order:
       - file.name
       - created
